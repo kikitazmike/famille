@@ -108,6 +108,27 @@ function toast(m, annuler) {
 }
 const couleurDe = (ids) => { const p = ids.map(membre).filter((m) => m && m.type === 'personne'); return p.length === 1 ? p[0].couleur : null; };
 const tous = (ids) => { const p = personnes(); return ids.length === 0 || (p.length > 1 && p.every((x) => ids.includes(x.id))); };
+// RDV « toute la journée » (vacances…) : bandeaux de couleur, continus d'un jour à l'autre (même titre, mêmes personnes)
+const cleJE = (o) => `${o.ev.titre.trim().toLowerCase()}|${liensDe(o.ev.id).slice().sort().join(',')}`;
+function joursEntiers(j) {
+  const vus = new Set();
+  return occsJour(j).filter((o) => o.ev.journee_entiere && !vus.has(cleJE(o)) && vus.add(cleJE(o))).sort((a, b) => (cleJE(a) < cleJE(b) ? -1 : 1));
+}
+const continueLe = (k, j) => joursEntiers(j).some((o) => cleJE(o) === k);
+const emojiJE = (t) => (/vacan|cong[ée]/i.test(t) ? '🏖 ' : /anniv/i.test(t) ? '🎂 ' : '');
+function couleurJE(o) {
+  const ids = liensDe(o.ev.id); if (tous(ids)) return 'var(--accent)';
+  const c = ids.map(membre).filter((m) => m && m.type === 'personne').map((m) => m.couleur);
+  return c.length > 1 ? `linear-gradient(180deg, ${c.map((x, i) => `${x} ${(i * 100) / c.length}% ${((i + 1) * 100) / c.length}%`).join(', ')})` : c[0] || 'var(--accent)';
+}
+const quiJE = (o) => { const ids = liensDe(o.ev.id); return tous(ids) ? 'Tous' : ids.map(membre).filter((m) => m && m.type === 'personne').map((m) => m.prenom).join(', '); };
+function bandeauxJE(j, col, cls) {
+  return joursEntiers(j).slice(0, 3).map((o, r) => {
+    const k = cleJE(o); const av = continueLe(k, ajouterJours(j, -1)); const ap = continueLe(k, ajouterJours(j, 1));
+    const texte = cls === 'je' || !av || col === 0 ? `<b>${emojiJE(o.ev.titre)}${esc(o.ev.titre)}</b>` : '';
+    return `<div class="${cls} ${av ? 'av' : ''} ${ap ? 'ap' : ''}" style="--c:${couleurJE(o)};--r:${r}" title="${esc(o.ev.titre)} · ${esc(quiJE(o))}">${texte}</div>`;
+  }).join('');
+}
 
 // ---------- Rendu principal ----------
 function enteteHtml() {
@@ -196,13 +217,14 @@ function vueJour(jour, estAujourdhui) {
     const tj = l.id === '_tous' ? null : typeDuJour(l.id, isoDate(jour));
     const bandes = (travail[l.id] || []).map((x) => `<div class="pl-bande" style="left:${pct(x.d)}%;width:${Math.max(pct(x.f) - pct(x.d), 1)}%;--c:${fondType(x.t)};color:${texteType(x.t) === '#FFFFFF' ? '#2F3A66' : texteType(x.t)}"><span>Travail · ${esc(x.t.nom)}</span></div>`).join('');
     return `<div class="couloir"><div class="nom"><b><i style="background:${l.couleur}"></i>${esc(l.nom)}${tj ? etiq(tj) : ''}</b><small>${l.id === '_tous' ? 'en famille' : tj ? `${esc(tj.repos ? 'Repos' : horaires(tj))}${nbRdv ? ' · ' + nbRdv + ' rdv' : ''}` : nbRdv ? nbRdv + ' rdv' : 'libre'}</small></div>
-      <div class="piste">${nuit}${traits.join('')}${bandes}${liste.map((o, k) => pill(o, l.id === '_tous' ? 'var(--accent)' : (couleurDe(liensDe(o.ev.id)) || l.couleur), Math.min(rangs[k], 2), nb)).join('')}</div></div>`;
+      <div class="piste">${(() => { const je = journee.filter((o) => { const ids = liensDe(o.ev.id); return l.id === '_tous' ? tous(ids) : ids.includes(l.id) && !tous(ids); }); return je.length ? `<button class="je-piste" style="--c:${l.couleur}" data-a="voirRdv" data-id="${je[0].ev.id}">${je.map((o) => `<span>${emojiJE(o.ev.titre)}${esc(o.ev.titre)}</span>`).join('')}</button>` : ''; })()}${nuit}${traits.join('')}${bandes}${liste.map((o, k) => pill(o, l.id === '_tous' ? 'var(--accent)' : (couleurDe(liensDe(o.ev.id)) || l.couleur), Math.min(rangs[k], 2), nb)).join('')}</div></div>`;
   }).join('');
   const labels = []; for (let h = h0; h <= h1; h += pas) labels.push(`<span style="left:${((h - h0) / (h1 - h0)) * 100}%;${h === h0 ? 'transform:none' : h + pas > h1 && h === h1 ? 'transform:translateX(-100%)' : ''}">${h}h</span>`);
   const soleil = `${lv && pct(lv) > 0 && pct(lv) < 100 ? `<span class="soleil" style="left:${pct(lv)}%">${i('lever', 14, 2)}${hhmm(lever)}</span>` : ''}${cc && pct(cc) > 0 && pct(cc) < 100 ? `<span class="soleil" style="left:${pct(cc)}%;color:#A8481F">${i('coucher', 14, 2)}${hhmm(coucher)}</span>` : ''}`;
   const maint = estAujourdhui && n >= t0 && pct(n) < 100 ? `<span class="maint" style="left:${pct(n)}%">MAINTENANT</span>` : '';
   const ligneMaint = estAujourdhui && n >= t0 && pct(n) < 100 ? `<div class="ligne-maint" style="left:calc(132px + (100% - 132px) * ${pct(n) / 100})"></div>` : '';
-  const jt = journee.length ? `<div style="display:flex;gap:8px;margin-left:132px;flex-wrap:wrap">${journee.map((o) => `<span class="puce" style="font-size:14px;padding:4px 12px">${esc(o.ev.titre)} · journée</span>`).join('')}</div>` : '';
+  const horsLignes = journee.filter((o) => { const ids = liensDe(o.ev.id); return !tous(ids) && !ids.some((id) => lignes.some((l) => l.id === id)); });
+  const jt = horsLignes.length ? `<div style="display:flex;gap:8px;margin-left:132px;flex-wrap:wrap">${horsLignes.map((o) => `<span class="puce" style="font-size:14px;padding:4px 12px">${esc(o.ev.titre)} · journée</span>`).join('')}</div>` : '';
   const a0 = debutJour(new Date()); const autreJour = !memeJour(jour, a0) && !memeJour(jour, ajouterJours(a0, 1));
   return `${jt}<div class="axe">${autreJour ? `<b class="axe-jour">${majuscule(JOURS[jourIso(jour) - 1])}<small>${jour.getDate()} ${MOIS[jour.getMonth()]}</small></b>` : (() => { const nn = new Date(); const ec = estAujourdhui ? occsJour(jour).filter((o) => !o.ev.journee_entiere && o.debut <= nn && o.fin > nn).length : 0; return ec ? `<b class="axe-jour encours"><em><i></i>${ec} en cours</em></b>` : ''; })()}${labels.join('')}${soleil}${maint}</div><div class="couloirs">${couloirs}${ligneMaint}</div>`;
 }
@@ -216,12 +238,13 @@ function vueSemaine() {
   const lundi = debutSemaine(ui.ref); const auj = debutJour(new Date());
   return `<div class="vue-semaine">${Array.from({ length: 7 }, (_, k) => {
     const j = ajouterJours(lundi, k);
-    const occs = occsJour(j).sort((a, b) => a.debut - b.debut);
+    const occs = occsJour(j).filter((o) => !o.ev.journee_entiere).sort((a, b) => a.debut - b.debut);
+    const je = bandeauxJE(j, k, 'je');
     const trav = personnes().map((p) => ({ p, t: typeDuJour(p.id, isoDate(j)) })).filter((x) => x.t);
     const blocTrav = trav.length ? `<div class="pl-sem">${trav.map(({ p, t }) => `<div><i style="background:${p.couleur}"></i><span>${esc(p.prenom.slice(0, 7))}</span>${etiq(t)}<small>${esc(t.repos ? '' : horaires(t).replace(/ h /g, 'h').replace(/ h/g, 'h'))}</small></div>`).join('')}</div>` : '';
-    return `<div class="j ${memeJour(j, auj) ? 'auj' : ''}" data-a="allerJour" data-v="${isoDate(j)}" role="button" tabindex="0" aria-label="Voir le ${JOURS[k]} ${j.getDate()}"><h3>${JOURS_COURTS[k]} ${j.getDate()}</h3>${annivsDu(j).map((a) => `<div class="an-sem">🎂 <b>${esc(a.nom)}</b>${a.age ? ` · ${a.age} ans` : ''}</div>`).join('')}${blocTrav}
+    return `<div class="j ${memeJour(j, auj) ? 'auj' : ''}" data-a="allerJour" data-v="${isoDate(j)}" role="button" tabindex="0" aria-label="Voir le ${JOURS[k]} ${j.getDate()}"><h3>${JOURS_COURTS[k]} ${j.getDate()}</h3>${je}${annivsDu(j).map((a) => `<div class="an-sem">🎂 <b>${esc(a.nom)}</b>${a.age ? ` · ${a.age} ans` : ''}</div>`).join('')}${blocTrav}
       ${occs.slice(0, 7).map((o) => { const ids = liensDe(o.ev.id); return `<div class="e"><i style="background:${tous(ids) ? 'var(--accent)' : couleurDe(ids) || 'var(--accent)'}"></i><span>${o.ev.journee_entiere ? '' : `<b style="font-weight:600">${hhmm(o.debut)}</b> `}${esc(o.ev.titre)}</span></div>`; }).join('')}
-      ${occs.length > 7 ? `<span class="vide" style="font-size:12px">+${occs.length - 7} autres</span>` : ''}${!occs.length ? '<span class="vide" style="font-size:13px">Libre</span>' : ''}</div>`;
+      ${occs.length > 7 ? `<span class="vide" style="font-size:12px">+${occs.length - 7} autres</span>` : ''}${!occs.length && !je ? '<span class="vide" style="font-size:13px">Libre</span>' : ''}</div>`;
   }).join('')}</div>`;
 }
 
@@ -231,9 +254,9 @@ function vueMois() {
   const cases = Array.from({ length: 42 }, (_, k) => ajouterJours(debut, k));
   const fin = cases.findIndex((d, k) => k % 7 === 0 && d.getMonth() !== r.getMonth() && d > premier);
   const visibles = fin > 0 ? cases.slice(0, fin) : cases;
-  return `<div class="vue-mois">${JOURS_COURTS.map((j) => `<div class="t">${j}</div>`).join('')}${visibles.map((d) => {
-    const occs = occsJour(d);
-    return `<div class="c ${d.getMonth() !== r.getMonth() ? 'hors' : ''} ${memeJour(d, n) ? 'auj' : ''}" data-a="allerJour" data-v="${isoDate(d)}" role="button" tabindex="0" aria-label="Voir le ${d.getDate()} ${MOIS[d.getMonth()]}"><span>${d.getDate()}${(() => { const a = annivsDu(d); return a.length ? ` <em class="an-mo" title="${esc(a.map((x) => x.nom).join(', '))}">🎂</em>` : ''; })()}</span>${(() => { const tr = personnes().map((p) => ({ p, t: typeDuJour(p.id, isoDate(d)) })).filter((x) => x.t); return tr.length ? `<span class="pl-mo">${tr.map(({ p, t }) => `<span style="background:${fondType(t)};color:${texteType(t)};box-shadow:inset 0 -3px 0 ${p.couleur}" title="${esc(p.prenom)} : ${esc(t.nom)}">${esc(t.code)}</span>`).join('')}</span>` : ''; })()}<span class="pts">${occs.slice(0, 6).map((o) => { const ids = liensDe(o.ev.id); return `<i style="background:${memeJour(d, n) ? '#fff' : tous(ids) ? 'var(--accent)' : couleurDe(ids) || 'var(--accent)'}"></i>`; }).join('')}</span></div>`;
+  return `<div class="vue-mois">${JOURS_COURTS.map((j) => `<div class="t">${j}</div>`).join('')}${visibles.map((d, kk) => {
+    const occs = occsJour(d).filter((o) => !o.ev.journee_entiere);
+    return `<div class="c ${d.getMonth() !== r.getMonth() ? 'hors' : ''} ${memeJour(d, n) ? 'auj' : ''}" data-a="allerJour" data-v="${isoDate(d)}" role="button" tabindex="0" aria-label="Voir le ${d.getDate()} ${MOIS[d.getMonth()]}"><span>${d.getDate()}${(() => { const a = annivsDu(d); return a.length ? ` <em class="an-mo" title="${esc(a.map((x) => x.nom).join(', '))}">🎂</em>` : ''; })()}</span>${(() => { const tr = personnes().map((p) => ({ p, t: typeDuJour(p.id, isoDate(d)) })).filter((x) => x.t); return tr.length ? `<span class="pl-mo">${tr.map(({ p, t }) => `<span style="background:${fondType(t)};color:${texteType(t)};box-shadow:inset 0 -3px 0 ${p.couleur}" title="${esc(p.prenom)} : ${esc(t.nom)}">${esc(t.code)}</span>`).join('')}</span>` : ''; })()}<span class="pts">${occs.slice(0, 6).map((o) => { const ids = liensDe(o.ev.id); return `<i style="background:${memeJour(d, n) ? '#fff' : tous(ids) ? 'var(--accent)' : couleurDe(ids) || 'var(--accent)'}"></i>`; }).join('')}</span>${bandeauxJE(d, kk % 7, 'je-m')}</div>`;
   }).join('')}</div>`;
 }
 
@@ -405,8 +428,9 @@ function formRdv(pre = {}, ev = null) {
   fenetre(ev ? 'Modifier le rendez-vous' : 'Nouveau rendez-vous', `<form data-form="rdv" data-id="${ev ? ev.id : ''}" style="display:flex;flex-direction:column;gap:14px">
     <label class="champ">Titre<input name="titre" required maxlength="120" value="${esc(ev ? ev.titre : pre.titre || '')}"></label>
     <div class="rangee"><label class="champ">Date<input type="date" name="date" value="${isoDate(d)}" required></label>
+      <label class="champ">Jusqu'au<input type="date" name="date2" value="${journee && f - d > 86400000 ? isoDate(ajouterJours(f, -1)) : ''}"></label>
       <label class="champ">Début<input type="time" name="h1" value="${journee ? '' : hhmm(d)}"></label><label class="champ">Fin<input type="time" name="h2" value="${journee ? '' : hhmm(f)}"></label></div>
-    <label style="display:flex;gap:10px;align-items:center;font-size:17px;min-height:44px"><input type="checkbox" name="journee" ${journee ? 'checked' : ''} style="width:24px;height:24px;accent-color:var(--accent)">Toute la journée</label>${ev && ev.repetition && ev.repetition !== 'aucune' ? '<p style="margin:-6px 0 0;font-size:13px;color:var(--pale)">Rendez-vous répété : la date est celle du premier de la série, la changer déplace toute la série.</p>' : ''}
+    <label style="display:flex;gap:10px;align-items:center;font-size:17px;min-height:44px"><input type="checkbox" name="journee" ${journee ? 'checked' : ''} style="width:24px;height:24px;accent-color:var(--accent)">Toute la journée <small style="color:var(--pale);font-size:14px">· vacances sur plusieurs jours : remplis « Jusqu'au »</small></label>${ev && ev.repetition && ev.repetition !== 'aucune' ? '<p style="margin:-6px 0 0;font-size:13px;color:var(--pale)">Rendez-vous répété : la date est celle du premier de la série, la changer déplace toute la série.</p>' : ''}
     <div class="champ">Qui ? <span style="font-weight:400;color:var(--pale);font-size:13px">(« Tous » = toute la famille)</span><div class="choix">${personnes().map((p) => `<label><input type="checkbox" name="qui" value="${p.id}" data-c="quiPersonne" ${qui.includes(p.id) ? 'checked' : ''}><span style="width:12px;height:12px;border-radius:50%;background:${p.couleur}"></span>${esc(p.prenom)}</label>`).join('')}
       <label style="border-color:var(--accent)"><input type="checkbox" name="tous" data-c="quiTous" ${personnes().length && personnes().every((p) => qui.includes(p.id)) ? 'checked' : ''}><span style="width:12px;height:12px;border-radius:50%;background:var(--accent)"></span>Tous</label></div></div>
     <div class="rangee"><label class="champ">Lieu<input name="lieu" maxlength="120" value="${esc(ev && ev.lieu || '')}" placeholder="Facultatif"></label>
@@ -1571,9 +1595,12 @@ const formulaires = {
   async rdv(form) {
     const fd = new FormData(form); const titre = (fd.get('titre') || '').trim(); if (!titre) return toast('Donne un titre au rendez-vous.');
     const [y, m, j] = fd.get('date').split('-').map(Number);
-    const journee = !fd.get('h1') || !!fd.get('journee');
+    const d2 = fd.get('date2') ? fd.get('date2').split('-').map(Number) : null;
     const debut = new Date(y, m - 1, j); let fin;
-    if (journee) fin = ajouterJours(debut, 1);
+    const finJours = d2 ? new Date(d2[0], d2[1] - 1, d2[2]) : null;
+    const plusieurs = finJours && finJours > debut; // plusieurs jours → toute la journée, du premier au dernier jour
+    const journee = plusieurs || !fd.get('h1') || !!fd.get('journee');
+    if (journee) fin = ajouterJours(plusieurs ? finJours : debut, 1);
     else { const [a, b] = fd.get('h1').split(':').map(Number); debut.setHours(a, b, 0, 0); fin = new Date(debut.getTime() + 3600000); if (fd.get('h2')) { const [c, e] = fd.get('h2').split(':').map(Number); const f2 = new Date(debut); f2.setHours(c, e, 0, 0); if (f2 > debut) fin = f2; else if (f2 < debut && ajouterJours(f2, 1) - debut <= 12 * 3600000) fin = ajouterJours(f2, 1); } }
     const rep = fd.get('repetition') || 'aucune';
     const id = form.dataset.id || nouvelId();

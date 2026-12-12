@@ -441,6 +441,7 @@ function formulaireRdv(ev, prefill = {}) {
       <label class="champ">Titre<input name="titre" required maxlength="120" value="${esc(ev ? ev.titre : prefill.titre || '')}" placeholder="Dentiste, foot, repas…"></label>
       <label class="champ">${ev && ev.repetition && ev.repetition !== 'aucune' ? 'Date du premier rendez-vous de la série' : 'Date'}<input type="date" name="date" required value="${isoDate(d)}"></label>${ev && ev.repetition && ev.repetition !== 'aucune' ? '<p style="margin:-.5rem 0 0;font-size:.85rem;color:var(--doux)">Ce rendez-vous se répète : changer cette date déplace toute la série.</p>' : ''}
       <label class="case"><input type="checkbox" name="journee" ${journee ? 'checked' : ''} data-c="basculeJournee">Toute la journée</label>
+      <label class="champ plusieurs-jours ${journee ? '' : 'cache'}">Jusqu'au <span class="aide">(vacances, plusieurs jours — facultatif)</span><input type="date" name="datefin" value="${journee && f - d > 86400000 ? isoDate(ajouterJours(f, -1)) : ''}"></label>
       <div class="ligne heures ${journee ? 'cache' : ''}"><label class="champ">Début<input type="time" name="hdebut" value="${hhmm(d)}"></label><label class="champ">Fin<input type="time" name="hfin" value="${hhmm(f)}"></label></div>
       <div class="champ">Qui ?<span class="aide">« Tous » = toute la famille</span>${choixPersonnes(qui)}</div>
       <label class="champ">Lieu<input name="lieu" maxlength="120" value="${esc(ev && ev.lieu || '')}" placeholder="Facultatif"></label>
@@ -463,7 +464,11 @@ async function enregistrerRdv(form) {
   const [y, mo, j] = fd.get('date').split('-').map(Number);
   const debut = new Date(y, mo - 1, j);
   let fin;
-  if (journee) { fin = ajouterJours(debut, 1); }
+  if (journee) {
+    // Plusieurs jours (vacances…) : du premier au dernier jour inclus
+    const df = fd.get('datefin') ? fd.get('datefin').split('-').map(Number) : null; const dernier = df ? new Date(df[0], df[1] - 1, df[2]) : null;
+    fin = ajouterJours(dernier && dernier > debut ? dernier : debut, 1);
+  }
   else {
     const [h1, m1] = (fd.get('hdebut') || '09:00').split(':').map(Number);
     const [h2, m2] = (fd.get('hfin') || '').split(':').map(Number);
@@ -1126,7 +1131,7 @@ const changements = {
   zoom(el) { majPrefs({ zoom: Number(el.value) }); },
   quiTous(el) { el.form.querySelectorAll('input[name=qui]').forEach((x) => { x.checked = el.checked; }); },
   quiPersonne(el) { const c = [...el.form.querySelectorAll('input[name=qui]')]; const t = el.form.querySelector('input[name=tous]'); if (t) t.checked = c.length > 0 && c.every((x) => x.checked); },
-  basculeJournee(el) { el.form.querySelector('.heures').classList.toggle('cache', el.checked); },
+  basculeJournee(el) { el.form.querySelector('.heures').classList.toggle('cache', el.checked); el.form.querySelector('.plusieurs-jours').classList.toggle('cache', !el.checked); },
   basculeRepetition(el) {
     el.form.querySelector('.jours-rep').classList.toggle('cache', el.value !== 'semaine');
     el.form.querySelector('.fin-rep').classList.toggle('cache', el.value === 'aucune');
