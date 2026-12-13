@@ -111,7 +111,7 @@ function chargerTesseract() {
     tessPromesse = new Promise((ok, ko) => {
       const s = document.createElement('script');
       s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
-      s.onload = () => ok(); s.onerror = () => { tessPromesse = null; ko(new Error('Impossible de charger la lecture de photo.')); };
+      s.onload = () => ok(); s.onerror = () => { tessPromesse = null; s.remove(); ko(new Error('Impossible de charger la lecture de photo.')); };
       document.head.appendChild(s);
     });
   }

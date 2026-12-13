@@ -1741,15 +1741,34 @@ async function demarrer() {
   setInterval(annonces, 20000);
   setInterval(tickMinuteurs, 1000); rendreMin();
   // recharge complète chaque nuit pour récupérer les mises à jour de l'appli
-  setInterval(() => { const n = new Date(); if (n.getHours() === 4 && n.getMinutes() === 0 && !musiqueActive()) location.reload(); }, 60000);
+  setInterval(() => { const n = new Date(); if (n.getHours() === 4 && n.getMinutes() === 0 && !musiqueActive()) rechargerPropre(); }, 60000);
+  // Mémoire : si la page tourne trop longtemps, Chrome peut la fermer (écran « Aïe aïe aïe »).
+  // On la recharge toutes les 4 h, seulement quand personne ne s'en sert (10 min sans toucher, pas de musique ni de fenêtre).
+  setInterval(() => {
+    const calme = !musiqueActive() && !enDialogue && !ui.ecoute && !zFen.innerHTML && Date.now() - (ui.derniere || 0) > 10 * 60000;
+    if (calme && Date.now() - DEBUT_PAGE > 4 * 3600000) rechargerPropre();
+  }, 60000);
+  // Journal des plantages : un « battement » chaque minute ; au démarrage, si la page s'était arrêtée sans recharge prévue, on le note
+  try {
+    const b = JSON.parse(localStorage.getItem('famille-battement') || 'null');
+    if (b && !b.propre && Date.now() - b.t > 3 * 60000) setTimeout(() => journaliser('plantage', `Page arrêtée vers ${new Date(b.t).toLocaleString('fr-FR')} après ${Math.round(b.duree / 60000)} min (mémoire ${b.mem || '?'} Mo)`, ''), 8000);
+  } catch (e) { /* ignore */ }
+  battement(); setInterval(battement, 60000);
+  window.addEventListener('pagehide', () => battement(true));
 }
+const DEBUT_PAGE = Date.now();
+function battement(propre = false) {
+  const mem = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null;
+  try { localStorage.setItem('famille-battement', JSON.stringify({ t: Date.now(), duree: Date.now() - DEBUT_PAGE, mem, propre })); } catch (e) { /* ignore */ }
+}
+function rechargerPropre() { battement(true); location.reload(); }
 
 // Mises à jour automatiques : on vérifie toutes les 15 min et on recharge dès qu'une nouvelle version est prête
 if ('serviceWorker' in navigator) {
   const avaitVersion = !!navigator.serviceWorker.controller;
   let recharge = false;
   // Jamais pendant la musique, une conversation ou une fenêtre ouverte : on attend que ce soit calme
-  const rechargerQuandCalme = () => { if (musiqueActive() || enDialogue || ui.ecoute || zFen.innerHTML) { setTimeout(rechargerQuandCalme, 30000); return; } location.reload(); };
+  const rechargerQuandCalme = () => { if (musiqueActive() || enDialogue || ui.ecoute || zFen.innerHTML) { setTimeout(rechargerQuandCalme, 30000); return; } rechargerPropre(); };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (avaitVersion && !recharge) { recharge = true; rechargerQuandCalme(); } });
   navigator.serviceWorker.register('sw.js').then((reg) => { setInterval(() => reg.update().catch(() => {}), 15 * 60000); }).catch(() => {});
 }

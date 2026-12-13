@@ -12,7 +12,7 @@ function chargerScript() {
   return new Promise((ok, ko) => {
     const s = document.createElement('script');
     s.src = LIB; s.async = true;
-    s.onload = () => ok(); s.onerror = () => ko(new Error('Impossible de charger le moteur vocal.'));
+    s.onload = () => ok(); s.onerror = () => { s.remove(); ko(new Error('Impossible de charger le moteur vocal.')); };
     document.head.appendChild(s);
   });
 }

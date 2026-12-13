@@ -97,9 +97,11 @@ window.addEventListener('message', (e) => {
   if (!cadreYt || e.source !== cadreYt.contentWindow) return;
   let d; try { d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data; } catch (x) { return; }
   // Vidéo impossible à lire (supprimée, interdite hors YouTube…) : on passe à la suivante
+  if (d && d.event === 'onError' && etat.radio) { radioSuivante(); return; }
   if (d && d.event === 'onError') { if (etat.index >= etat.liste.length - 1) setTimeout(continuerYoutube, 300); else envoyerYt('nextVideo'); return; }
   if (!d || !d.info) return;
   recuYt = true;
+  if (etat.radio) { infoRadio(d.info); return; }
   const i = d.info; let change = false;
   // Titre affiché : celui de la vidéo réellement jouée (YouTube peut sauter une vidéo indisponible)
   const vd = i.videoData;
@@ -120,12 +122,89 @@ window.addEventListener('message', (e) => {
   if (change) prevenir();
 });
 // conteneur : élément où placer la vidéo
+// Recherche → la 1re musique trouvée sert de départ, puis la « Radio » de YouTube enchaîne des musiques du même style
+// (comme dans Fluxia et l'appli YouTube), en sautant les doublons, les mix, les live…
 export async function jouerYoutube(q, conteneur) {
   const l = await chercherYoutube(q);
   if (!l.length) throw new Error(`Rien trouvé sur YouTube pour « ${q} ».`);
   joues = new Set();
-  const suite = suiteYt; const r = jouerListe(l, conteneur, q); etat.suite = suite; etat.recherche = q;
-  return r;
+  const suite = suiteYt;
+  return demarrerRadio(l, conteneur, q, suite);
+}
+
+// ---------- Radio YouTube (même style) ----------
+const YT_BAD = /\b(mix|mixtape|megamix|mégamix|medley|mashup|playlist|compil|compilation|full\s*album|album\s*complet|best\s*of|greatest\s*hits|top\s*\d+|non[\s-]?stop|hours?|heures?|\d+\s*h(\s*\d+)?\b|\d+\s*min(utes)?|tracklist|karaok[eé]|instrumental|8d\s*audio|slowed|reverb|sped\s*up|live|en\s*direct|concerts?|festival|unplugged|boiler\s*room|dj\s*set|live\s*set|world\s*tour|reaction|r[eé]action|cover|tuto(rial)?|making\s*of|interview|teaser|trailer)\b/i;
+// Une chanson = une seule version (on ignore clip / paroles / audio / remaster…)
+export function cleChanson(t, a) {
+  let x = sansAccent(String(t || '').replace(/\(.*?\)|\[.*?\]|【.*?】/g, ' '));
+  x = x.replace(/\b(official|officiel(le)?|clip|video|lyrics?|paroles?|audio|hd|hq|4k|remaster(ed)?|version|visuali[sz]er|music|musique|explicit|radio edit)\b/g, ' ').replace(/\b(feat|ft)\b.*$/, ' ');
+  if (!/ - /.test(String(t)) && a) x = sansAccent(String(a).replace(/\s*-\s*topic$|vevo$/i, '')) + ' ' + x;
+  return [...new Set(x.split(/\s+/).filter((w) => w && !/^(the|le|la|les|de|du|des|et|and|a)$/.test(w)))].sort().join(' ');
+}
+let gardeRadio = null;
+function demarrerRadio(l, conteneur, q, suite) {
+  const depart = l[0];
+  arreterMusique(false);
+  cadreYt = document.createElement('iframe');
+  cadreYt.allow = 'autoplay; encrypted-media; picture-in-picture';
+  cadreYt.title = 'Lecteur YouTube';
+  cadreYt.referrerPolicy = 'strict-origin-when-cross-origin';
+  cadreYt.src = `https://www.youtube.com/embed/${depart.id}?list=RD${depart.id}&autoplay=1&enablejsapi=1&rel=0&playsinline=1&origin=${encodeURIComponent(location.origin)}`;
+  cadreYt.addEventListener('load', () => {
+    recuYt = false; clearInterval(ecouteYt); let n = 0;
+    const demander = () => { if (!cadreYt || recuYt || ++n > 15) { clearInterval(ecouteYt); return; } cadreYt.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); };
+    demander(); ecouteYt = setInterval(demander, 1000);
+    setTimeout(() => envoyerYt('setVolume', [baisse ? Math.round(etat.volume * 0.35) : etat.volume]), 800);
+  });
+  conteneur.innerHTML = ''; conteneur.appendChild(cadreYt); conteneurYt = conteneur;
+  const radio = { depart: depart.id, dernier: depart.id, courant: '', cles: new Set([cleChanson(depart.titre, depart.chaine)]), vus: new Set([depart.id]), sauts: 0, liste: [], index: 0, duree: {}, secours: l, relance: 0 };
+  etat = { ...etat, mode: 'yt', radio, liste: [depart], index: 0, suite, titre: depart.titre, sous: depart.chaine, courant: depart, ic: '▶️', pause: false, taille: 'grand', recherche: q, erreur: '' };
+  prevenir();
+  // Si YouTube ne donne pas sa liste « Radio », on revient à l'ancienne méthode (résultats de la recherche)
+  clearTimeout(gardeRadio);
+  gardeRadio = setTimeout(() => { if (etat.radio === radio && !radio.liste.length) { const t = etat.taille; jouerListe(l, conteneur, q); etat.suite = suite; etat.recherche = q; etat.taille = t; prevenir(); } }, 10000);
+  return depart.titre;
+}
+function radioSuivante() {
+  const r = etat.radio; if (!r) return;
+  if (r.liste.length && r.index < r.liste.length - 1) { envoyerYt('nextVideo'); return; }
+  radioRelancer();
+}
+// Fin de la liste Radio : nouvelle Radio à partir de la dernière musique gardée (jamais la même boucle)
+function radioRelancer() {
+  const r = etat.radio; if (!r || Date.now() - r.relance < 4000) return;
+  r.relance = Date.now(); r.liste = [];
+  // Rien de nouveau depuis la dernière relance : on repart d'une autre musique déjà aimée, pour changer d'horizon
+  const gardees = [...r.vus];
+  const graine = r.dernier !== r.graine ? r.dernier : gardees[Math.floor(Math.random() * gardees.length)] || r.dernier;
+  r.graine = graine;
+  envoyerYt('loadPlaylist', [{ list: 'RD' + graine, listType: 'playlist', index: 1 }]);
+}
+function infoRadio(i) {
+  const r = etat.radio; let change = false;
+  if (Array.isArray(i.playlist) && i.playlist.length) r.liste = i.playlist;
+  if (typeof i.playlistIndex === 'number') r.index = i.playlistIndex;
+  const vd = i.videoData;
+  if (vd && vd.video_id && vd.video_id !== r.courant && vd.title) {
+    const id = vd.video_id; r.courant = id; const titre = vd.title.trim(); const chaine = vd.author || '';
+    const cle = cleChanson(titre, chaine);
+    const premiere = id === r.depart && !r.dejaPartie; r.dejaPartie = true;
+    const mauvaise = !premiere && (YT_BAD.test(titre) || r.vus.has(id) || (cle && r.cles.has(cle)));
+    if (mauvaise && r.sauts < 15) { r.sauts++; envoyerYt('mute'); radioSuivante(); return; }
+    r.sauts = 0; envoyerYt('unMute'); r.vus.add(id); if (cle) r.cles.add(cle); r.dernier = id;
+    etat.courant = { id, titre, chaine }; etat.titre = titre; etat.sous = chaine; change = true;
+  }
+  // Durée connue : on évite les très longues vidéos (mix d'une heure) et les extraits trop courts
+  if (typeof i.duration === 'number' && i.duration > 0 && r.courant && r.courant !== r.depart && !r.duree[r.courant]) { // (la musique demandée est toujours jouée)
+    r.duree[r.courant] = i.duration;
+    if ((i.duration > 480 || i.duration < 90) && r.sauts < 15) { r.sauts++; envoyerYt('mute'); radioSuivante(); return; }
+  }
+  if (typeof i.playerState === 'number') {
+    const p = i.playerState === 2; if (p !== etat.pause) { etat.pause = p; change = true; }
+    etatYt = i.playerState; clearTimeout(gardeYt);
+    if (i.playerState === 0) { if (r.index >= r.liste.length - 1) radioRelancer(); gardeYt = setTimeout(() => { if (etatYt === 0 && etat.radio === r) radioSuivante(); }, 5000); }
+  }
+  if (change) prevenir();
 }
 // Fin de la liste : on va chercher d'autres chansons (page suivante), sans reprendre celles déjà passées
 async function continuerYoutube() {
@@ -163,17 +242,17 @@ export function jouerListe(l0, conteneur, nomListe = '', depart = 0) {
     setTimeout(() => envoyerYt('setVolume', [baisse ? Math.round(etat.volume * 0.35) : etat.volume]), 800);
   });
   conteneur.innerHTML = ''; conteneur.appendChild(cadreYt); conteneurYt = conteneur;
-  etat = { ...etat, mode: 'yt', liste: l, index: 0, suite: null, titre: l[0].titre, sous: l[0].chaine, ic: '▶️', pause: false, taille: 'grand', recherche: q, erreur: '' };
+  etat = { ...etat, mode: 'yt', radio: null, courant: null, liste: l, index: 0, suite: null, titre: l[0].titre, sous: l[0].chaine, ic: '▶️', pause: false, taille: 'grand', recherche: q, erreur: '' };
   prevenir();
   return l[0].titre;
 }
 // Vidéo en cours ({ id, titre, chaine }) ou null
-export const videoEnCours = () => (etat.mode === 'yt' ? etat.liste[etat.index] || null : null);
+export const videoEnCours = () => (etat.mode === 'yt' ? (etat.radio ? etat.courant : etat.liste[etat.index]) || null : null);
 
 // ---------- Commandes ----------
 export function pauseMusique() { if (etat.mode === 'radio' && audio) audio.pause(); if (etat.mode === 'yt') envoyerYt('pauseVideo'); etat.pause = true; prevenir(); }
 export function reprendreMusique() { if (etat.mode === 'radio' && audio) audio.play().catch(() => {}); if (etat.mode === 'yt') envoyerYt('playVideo'); etat.pause = false; prevenir(); }
-export function suivant() { if (etat.mode === 'yt') envoyerYt('nextVideo'); }
+export function suivant() { if (etat.mode === 'yt') { if (etat.radio) radioSuivante(); else envoyerYt('nextVideo'); } }
 export function precedent() { if (etat.mode === 'yt') envoyerYt('previousVideo'); }
 export function volumeMusique(delta) {
   etat.volume = Math.max(10, Math.min(100, etat.volume + delta));
@@ -191,7 +270,8 @@ export function tailleVideo(t) { etat.taille = t || (etat.taille === 'grand' ? '
 export function arreterMusique(prev = true) {
   if (audio) { audio.pause(); audio.src = ''; audio = null; }
   if (cadreYt) { cadreYt.remove(); cadreYt = null; }
-  etat = { ...etat, mode: null, titre: '', sous: '', pause: false, liste: [], index: 0, erreur: '' };
+  clearTimeout(gardeRadio);
+  etat = { ...etat, mode: null, radio: null, courant: null, titre: '', sous: '', pause: false, liste: [], index: 0, erreur: '' };
   if (prev) prevenir();
 }
 export const musiqueEnCours = () => !!etat.mode && !etat.pause;
