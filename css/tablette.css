@@ -557,3 +557,40 @@ header.haut { display: flex; align-items: center; justify-content: space-between
 .sv-def h3 { margin: 8px 0 4px; font-size: 18px; color: var(--pale); }
 .sv-def ol { margin: 0 0 6px; padding-left: 24px; font-size: 19px; line-height: 1.5; }
 .sv-source { margin: 0; font-size: 13px; color: var(--pale); }
+
+/* ---------- Astuces maison ---------- */
+.btn.rond.repas { background: var(--creux); color: var(--doux); }
+.btn.rond.repas span { font-size: 20px; }
+.btn.rond.astuces-btn { font-size: 20px; }
+.carte.rappels .ast-jour { margin-top: auto; }
+.ast-jour { border: none; background: #fff; border-radius: 14px; padding: 8px 12px; text-align: left; display: flex; flex-direction: column; gap: 1px; font-family: inherit; color: var(--encre); min-height: 44px; }
+.ast-jour small { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #3B2F8F; }
+.ast-jour span { font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ast-jour.grand { background: var(--accent); color: #fff; padding: 14px 16px; }
+.ast-jour.grand small { color: #fff; opacity: .85; }
+.ast-jour.grand span { font-size: 18px; white-space: normal; }
+.ast-page { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 24px; align-items: start; }
+.ast-gauche, .ast-droite { display: flex; flex-direction: column; gap: 12px; }
+.ast-droite h3 { margin: 6px 0 0; font-size: 14px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; color: var(--pale); }
+.ast-haut { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--pale); font-size: 15px; }
+.ast-puces { display: flex; gap: 6px; flex-wrap: wrap; }
+.ast-puces span { background: var(--accent-doux); color: var(--accent-texte); border-radius: 10px; padding: 4px 10px; font-size: 14px; font-weight: 600; }
+.ast-question { margin: 0; font-size: 30px; font-weight: 500; }
+.ast-choix { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ast-choix button { min-height: 72px; border: none; border-radius: 18px; background: #fff; box-shadow: 0 1px 3px rgba(60, 40, 10, .12); font-family: inherit; font-size: 19px; font-weight: 500; color: var(--encre); text-align: left; padding: 10px 18px; }
+.ast-choix button:active { background: var(--accent-doux); }
+.ast-dire { margin: 0; color: var(--doux); font-size: 16px; }
+.ast-fiche { background: #fff; border-radius: 22px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.ast-fiche h2 { margin: 0; font-size: 26px; font-weight: 500; }
+.ast-besoin { margin: 0; font-size: 17px; color: var(--doux); display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ast-etapes { margin: 0; padding-left: 24px; display: flex; flex-direction: column; gap: 8px; font-size: 18px; line-height: 1.45; }
+.ast-attention { background: #FBE9E2; color: #7A2E12; border-radius: 14px; padding: 10px 14px; font-size: 15px; }
+.ast-avis { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 16px; }
+.ast-avis small { color: var(--pale); font-size: 14px; flex-basis: 100%; }
+.ast-filtres { display: flex; flex-wrap: wrap; gap: 8px; }
+.ast-filtres button { min-height: 44px; border: 1px solid var(--trait); border-radius: 22px; background: #fff; font-family: inherit; font-size: 15px; padding: 0 14px; color: var(--encre); }
+.ast-filtres button.on { background: var(--encre); color: #fff; border-color: var(--encre); }
+.ast-ligne { display: flex; align-items: center; gap: 12px; min-height: 52px; border: none; border-radius: 14px; background: #fff; font-family: inherit; font-size: 16px; color: var(--encre); text-align: left; padding: 6px 14px; }
+.ast-ligne.on { box-shadow: inset 0 0 0 2px var(--accent); }
+.ast-ligne b { font-weight: 500; }
+.ast-rappel { margin: 0; font-size: 14px; color: var(--pale); }

@@ -15,6 +15,7 @@ import { avisSucre, infoSucre, sucreRecette, pastilleSucre, EMOJI, LIMITE_JOUR }
 import { TAGS, ICONES_RECETTE, recettesTriees, recette, repasAFaire, repasDuJour, ingredients, opsCourses, prevoir, ingredientsAFaire, lireIngredients, lireDictee, isoJour, cleNom, chercherRecette, sansDoublons, dejaDansListe } from './repas.js';
 import { propositionsArticles, nbPropositions, optionsMenu, iconeArticle, optionsCategories, filtrerGroupes } from './catalogue.js';
 import { alimentsProposes, lireAliments, ajouterAliments, queFaire, lireChoix, garderChoix, TEXTE_BASES } from './frigo.js';
+import { PIECES, PRODUITS, ASTUCES, astuceDuJour, chercherAstuces, etape, libelles, solution, produitsDe, ficheParId, resumeAvis, favorites } from './astuces.js';
 import { COULEURS_PLANNING, fondType, texteType, iso as isoJ, hm, horaires, dureeH, typesDe, typeParId, typeDuJour, opsJour, poserJour, creerBase, lirePlanning, lirePhoto } from './planning.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -27,7 +28,8 @@ const ui = {
   route: 'agenda', jour: debutJour(new Date()), filtre: 'tous', filtreNotes: 'toutes',
   auth: { mode: 'connexion', erreur: null, info: null, occupe: false },
   rejoindre: { code: '', prenoms: null, choisi: null, erreur: null, occupe: false },
-  ecoute: false, photos: null, avatars: {}
+  ecoute: false, photos: null, avatars: {},
+  ast: { q: '', piece: null, prod: null, id: null, rep: [], retour: 'astuces' }
 };
 
 // ---------------- Préférences (thème, couleur, taille du texte) ----------------
@@ -87,7 +89,7 @@ function entete(titre, sous) {
 
 function onglets() {
   const o = [['agenda', 'Agenda', 'agenda'], ['courses', 'Courses', 'courses'], ['notes', 'Notes', 'notes'], ['anniv', 'Anniv.', 'anniv'], ['plus', 'Plus', 'plus']];
-  const actif = ui.route === 'reglages' ? 'plus' : (ui.route === 'planning' || ui.route === 'horaires') ? 'agenda' : (ui.route === 'repas' || ui.route === 'recette' || ui.route === 'frigo') ? 'courses' : ui.route;
+  const actif = (ui.route === 'reglages' || ui.route === 'astuces' || ui.route === 'astuce' || ui.route === 'probleme') ? 'plus' : (ui.route === 'planning' || ui.route === 'horaires') ? 'agenda' : (ui.route === 'repas' || ui.route === 'recette' || ui.route === 'frigo') ? 'courses' : ui.route;
   return `<div class="onglets"><nav aria-label="Navigation">${o.map(([r, l, ic]) =>
     `<a href="#/${r}" ${actif === r ? 'aria-current="page"' : ''} style="position:relative">${i(ic, 24)}${l}${r === 'plus' && nbMessagesPourMoi() ? `<span class="badge">${nbMessagesPourMoi()}</span>` : ''}</a>`).join('')}</nav></div>`;
 }
@@ -267,7 +269,11 @@ function ecranPlus() {
         <span style="display:flex;flex-direction:column"><span>${esc(c.titre)}</span><small style="color:var(--pale);font-size:.8rem">${esc([moi ? 'Toi' : p ? p.prenom : 'Tout le monde', c.quand].join(' · '))}</small></span></label>
       <button class="icone-btn" data-a="ouvrirRappel" data-id="${c.id}" aria-label="Modifier ${esc(c.titre)}">${i('modifier', 18)}</button></div>`; }).join('');
   const msgs = state.messages.slice().sort((a, b) => (!!a.lu_le - !!b.lu_le) || (a.created_at < b.created_at ? 1 : -1)).slice(0, 20);
+  const adj = astuceDuJour();
   return `${entete('Plus', 'La maison')}
+    <div class="carte ast-entree"><a class="ast-lien" href="#/astuces"><span class="ast-ic" aria-hidden="true">💡</span><span class="ast-tx"><b>Astuces maison</b><small>Nettoyage, taches, insectes, grand-mère</small></span>${i('droite', 18)}</a>
+      <a class="bouton" href="#/probleme" data-a="astNouveau">J'ai un problème</a>
+      <button class="ast-jour" data-a="astOuvrir" data-id="${adj.id}"><small>Astuce du jour</small>${esc(adj.titre)}</button></div>
     <h2 class="titre-section">Messages</h2>
     <div class="liste">${msgs.map(messageHtml).join('') || '<p class="vide">Aucun message.</p>'}</div>
     <button class="bouton second" data-a="nouveauMessage">${i('ajouter', 18, 2.2)}Écrire un message</button>
@@ -293,6 +299,66 @@ function ecranPlus() {
       <a class="item" href="#/reglages" style="text-decoration:none;color:inherit"><span style="display:flex;gap:.7rem;align-items:center">${i('reglages', 20)}Réglages</span>${i('droite', 18)}</a>
       <a class="item" href="tablette.html" style="text-decoration:none;color:inherit"><span style="display:flex;gap:.7rem;align-items:center">${i('ecran', 20)}Écran de la tablette</span>${i('droite', 18)}</a>
     </div>`;
+}
+
+// ---------------- Astuces maison ----------------
+function ficheAstuceHtml(a) {
+  const av = resumeAvis(state.avis, a.id);
+  const mien = state.moi ? (state.avis || []).find((x) => x.astuce === a.id && x.membre === state.moi.id) : null;
+  const noms = (l) => l.map((x) => membre(x.membre)).filter(Boolean).map((m) => m.prenom).join(', ');
+  const prods = produitsDe(a);
+  return `<div class="carte ast-fiche"><h2>${esc(a.titre)}</h2>
+      <p class="ast-besoin">Il vous faut : <b>${esc(a.besoin)}</b></p>
+      ${prods.length ? `<button class="bouton second petit" data-a="astCourses" data-id="${esc(a.id)}">${i('ajouter', 16, 2.2)}Ajouter aux courses</button>` : ''}
+      <ol class="ast-etapes">${a.etapes.map((e) => `<li>${esc(e)}</li>`).join('')}</ol></div>
+    <div class="ast-attention" role="note"><b>Attention :</b> ${esc(a.attention)}</div>
+    <div class="carte ast-avis"><h2>Ça a marché ?</h2>
+      <div class="actions"><button class="bouton ${mien && mien.avis === 'ok' ? '' : 'second'}" data-a="astAvis" data-id="${esc(a.id)}" data-v="ok" aria-pressed="${!!(mien && mien.avis === 'ok')}">Oui, nickel</button>
+      <button class="bouton ${mien && mien.avis === 'ko' ? '' : 'second'}" data-a="astAvis" data-id="${esc(a.id)}" data-v="ko" aria-pressed="${!!(mien && mien.avis === 'ko')}">Pas vraiment</button></div>
+      <p class="aide" style="margin:0">${av.ok.length ? `Ça a marché pour ${esc(noms(av.ok))}.` : 'Personne ne l’a encore testée.'}${av.ko.length ? ` Pas pour ${esc(noms(av.ko))}.` : ''}</p></div>`;
+}
+function ecranAstuces() {
+  const st = ui.ast; const l = chercherAstuces(st.q, st.piece, st.prod); const adj = astuceDuJour(); const fav = favorites(state.avis);
+  const filtre = !!(st.q || st.piece || st.prod);
+  const ligne = (a) => `<button class="article ast-ligne" data-a="astOuvrir" data-id="${esc(a.id)}"><span class="ast-ic" aria-hidden="true">${(PIECES.find((p) => p[0] === a.cat) || ['', '', '💡'])[2]}</span><span class="ast-tx"><b>${esc(a.titre)}</b><small>${esc(a.besoin)}</small></span>${i('droite', 18)}</button>`;
+  return `${entete('Astuces maison', 'Nettoyage et astuces de grand-mère')}
+    <div class="pl-barre"><a href="#/plus" class="lien-planning">${i('gauche', 16, 2.2)}Plus</a></div>
+    <form class="ajout" data-form="astChercher" autocomplete="off"><label class="sr" for="astQ">Chercher une astuce</label><input id="astQ" name="q" maxlength="80" value="${esc(st.q)}" placeholder="Tache de vin, calcaire, fourmis…" enterkeyhint="search"><button class="bouton" aria-label="Chercher">${i('droite', 18)}</button></form>
+    <a class="bouton" href="#/probleme" data-a="astNouveau">J'ai un problème : 3 questions, la bonne astuce</a>
+    ${!filtre ? `<button class="carte ast-jour-carte" data-a="astOuvrir" data-id="${adj.id}"><small>Astuce du jour</small><b>${esc(adj.titre)}</b><span>${esc(adj.etapes[0])}</span></button>` : ''}
+    ${!filtre && fav.length ? `<h2 class="titre-section">Les favorites de la famille</h2><div class="liste">${fav.map(ligne).join('')}</div>` : ''}
+    <h2 class="titre-section">Par pièce</h2>
+    <div class="puces" style="flex-wrap:wrap">${PIECES.map(([v, l2, ic]) => `<button class="puce ${st.piece === v ? 'on' : ''}" data-a="astPiece" data-v="${v}" aria-pressed="${st.piece === v}">${ic} ${esc(l2)}</button>`).join('')}</div>
+    <h2 class="titre-section">Par produit</h2>
+    <div class="puces" style="flex-wrap:wrap">${PRODUITS.map((v) => `<button class="puce ${st.prod === v ? 'on' : ''}" data-a="astProd" data-v="${esc(v)}" aria-pressed="${st.prod === v}">${esc(v)}</button>`).join('')}</div>
+    <h2 class="titre-section">${filtre ? 'Résultats' : 'Toutes les astuces'} <small>· ${l.length}</small>${filtre ? ' <button class="lien" data-a="astEffacer">Tout effacer</button>' : ''}</h2>
+    <div class="liste">${l.map(ligne).join('') || '<p class="vide">Aucune astuce trouvée. Essaie « J’ai un problème ».</p>'}</div>
+    <div class="ast-attention" role="note"><b>À savoir :</b> ne jamais mélanger javel et vinaigre (ou un autre acide) : ça dégage un gaz toxique. Toujours tester sur un coin caché.</div>`;
+}
+function ecranAstuce() {
+  const a = ficheParId(ui.ast.id);
+  if (!a) return `${entete('Astuce', 'Astuces maison')}<p class="vide">Astuce introuvable.</p><a class="bouton second" href="#/astuces">Retour aux astuces</a>`;
+  return `${entete('Astuce', 'Astuces maison')}
+    <div class="pl-barre"><a href="#/${ui.ast.retour === 'plus' ? 'plus' : 'astuces'}" class="lien-planning">${i('gauche', 16, 2.2)}${ui.ast.retour === 'plus' ? 'Plus' : 'Astuces'}</a></div>
+    ${ficheAstuceHtml(a)}`;
+}
+function ecranProbleme() {
+  const rep = ui.ast.rep; const e = etape(rep);
+  const haut = `${entete("J'ai un problème", 'Astuces maison')}
+    <div class="pl-barre">${rep.length ? `<button class="lien-planning" data-a="astRetour">${i('gauche', 16, 2.2)}Question précédente</button>` : `<a href="#/astuces" class="lien-planning">${i('gauche', 16, 2.2)}Astuces</a>`}</div>
+    <div class="ast-progres" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${e.fini ? 100 : e.total ? Math.round(rep.length / e.total * 100) : 0}"><i style="width:${e.fini ? 100 : e.total ? Math.round(rep.length / e.total * 100) : 0}%"></i></div>`;
+  if (e.fini) {
+    const a = solution(rep);
+    return `${haut}<div class="puces" style="flex-wrap:wrap">${libelles(rep).map((x) => `<span class="puce">${esc(x)}</span>`).join('')}</div>
+      ${a ? ficheAstuceHtml(a) : '<p class="vide">Pas d’astuce pour ce cas.</p>'}
+      <button class="bouton second" data-a="astNouveau">Autre problème</button>`;
+  }
+  return `${haut}<p class="aide" style="margin:0">Question ${e.n}${e.total ? ` sur ${e.total}` : ''}</p>
+    <h2 class="ast-question">${esc(e.question)}</h2>
+    <div class="liste">${e.choix.map(([v, l]) => `<button class="article ast-ligne" data-a="astRep" data-v="${v}"><span class="ast-tx"><b>${esc(l)}</b></span>${i('droite', 18)}</button>`).join('')}</div>
+    ${!rep.length ? `<p class="aide" style="margin:0;text-align:center">ou plus rapide</p>
+    <div class="actions">${voixDisponible() ? `<button class="bouton" data-a="astDicter">${i('micro', 18, 2)}Le dire</button>` : ''}
+      <button class="bouton second" data-a="astPhoto">📷 Photographier <small>(bientôt)</small></button></div>` : ''}`;
 }
 
 function ecranReglages() {
@@ -397,7 +463,7 @@ function rendre() {
       <p class="c">Ce compte sert à l'écran de la maison.</p><a class="bouton plein" href="tablette.html">Ouvrir l'écran tablette</a>
       <button class="lien" data-a="deconnexion" style="align-self:center">Se déconnecter</button></div>`;
   } else {
-    const ecrans = { agenda: ecranAgenda, courses: ecranCourses, notes: ecranNotes, anniv: ecranAnniv, plus: ecranPlus, reglages: ecranReglages, planning: ecranPlanning, horaires: ecranHoraires, repas: ecranRepas, recette: ecranRecette, frigo: ecranFrigo };
+    const ecrans = { agenda: ecranAgenda, courses: ecranCourses, notes: ecranNotes, anniv: ecranAnniv, plus: ecranPlus, reglages: ecranReglages, planning: ecranPlanning, horaires: ecranHoraires, repas: ecranRepas, recette: ecranRecette, frigo: ecranFrigo, astuces: ecranAstuces, astuce: ecranAstuce, probleme: ecranProbleme };
     html = `${bandeau()}<main class="ecran">${(ecrans[ui.route] || ecranAgenda)()}</main>${onglets()}`;
   }
   contenu.innerHTML = html;
@@ -840,6 +906,13 @@ async function dicter(contexte) {
   if (contexte === 'course' && !['course', 'repas', 'question', 'sucre'].includes(c.type)) c = { type: 'course', noms: [majuscule(texte.trim())] };
   if (contexte === 'note' && c.type !== 'note') c = { type: 'note', texte: majuscule(texte.trim()) };
   if (contexte === 'frigo' && c.type !== 'frigo') c = { type: 'frigo', aliments: lireAliments(texte) };
+  if (contexte === 'astuce' && c.type !== 'astuce') return toast(`« ${texte} » : je n’ai pas reconnu le problème. Choisis dans la liste.`);
+  if (c.type === 'astuce') {
+    ui.ast.rep = c.reponses;
+    toast(`« ${texte} » → ${etape(c.reponses).fini ? 'voici l’astuce.' : 'encore une question.'}`);
+    if (location.hash !== '#/probleme') location.hash = '#/probleme'; else rendre();
+    return;
+  }
   if (c.type === 'frigo') {
     if (!c.aliments) c.aliments = lireAliments(c.liste);
     if (!c.aliments.length) return toast('Je n’ai pas compris les aliments.');
@@ -934,6 +1007,31 @@ function planifierRappels() {
 
 // ---------------- Actions ----------------
 const actions = {
+  astNouveau() { ui.ast.rep = []; if (location.hash !== '#/probleme') location.hash = '#/probleme'; else rendre(); },
+  astRep(d) { ui.ast.rep = [...ui.ast.rep, d.v]; rendre(); window.scrollTo(0, 0); },
+  astRetour() { ui.ast.rep = ui.ast.rep.slice(0, -1); rendre(); },
+  astOuvrir(d) { ui.ast.id = d.id; ui.ast.retour = ui.route === 'plus' ? 'plus' : 'astuces'; if (location.hash !== '#/astuce') location.hash = '#/astuce'; else rendre(); },
+  astPiece(d) { ui.ast.piece = ui.ast.piece === d.v ? null : d.v; rendre(); },
+  astProd(d) { ui.ast.prod = ui.ast.prod === d.v ? null : d.v; rendre(); },
+  astEffacer() { ui.ast.q = ''; ui.ast.piece = null; ui.ast.prod = null; rendre(); },
+  astDicter() { return dicter('astuce'); },
+  astPhoto() { toast('Bientôt : l’appli reconnaîtra la tache sur la photo (option avec IA, payante).'); },
+  astCourses(d) {
+    const a = ficheParId(d.id); if (!a) return;
+    const ops = opsCourses(produitsDe(a).map((nom) => ({ nom })), 'app', state.moi.id);
+    if (!ops.length) return toast('Déjà dans la liste de courses.');
+    return ecrire(ops).then(() => toast(`${ops.length} article${ops.length > 1 ? 's' : ''} ajouté${ops.length > 1 ? 's' : ''} aux courses.`, () => ecrire(ops.map((o) => ({ cle: 'courses', op: 'delete', ligne: { id: o.ligne.id } })))));
+  },
+  async astAvis(d) {
+    if (!state.moi) return;
+    const ex = (state.avis || []).find((x) => x.astuce === d.id && x.membre === state.moi.id);
+    if (ex && ex.avis === d.v) await ecrire({ cle: 'avis', op: 'delete', ligne: { id: ex.id } });
+    else if (ex) await ecrire({ cle: 'avis', op: 'update', ligne: { id: ex.id, avis: d.v } });
+    else await ecrire({ cle: 'avis', op: 'insert', ligne: { id: nouvelId(), membre: state.moi.id, astuce: String(d.id).slice(0, 80), avis: d.v, created_at: new Date().toISOString() } });
+    if (d.v === 'ok' && !(ex && ex.avis === 'ok')) toast('Merci ! L’astuce monte dans les favorites de la famille.');
+    else if (d.v === 'ko' && !(ex && ex.avis === 'ko')) toast('Noté. Essaie « J’ai un problème » pour une autre piste.');
+    rendre();
+  },
   rpFiltre(d) { ui.rp.filtre = d.v; rendre(); },
   frigoRetirer(d) { ui.frigo.splice(Number(d.k), 1); garderChoix(ui.frigo); rendre(); },
   frigoVider() { ui.frigo = []; garderChoix(ui.frigo); rendre(); },
@@ -1176,6 +1274,7 @@ const changements = {
 };
 
 const formulaires = {
+  astChercher(f) { ui.ast.q = (new FormData(f).get('q') || '').toString().trim().slice(0, 80); rendre(); },
   frigo(form) { const l = lireAliments(new FormData(form).get('t')); if (!l.length) return; ui.frigo = ajouterAliments(ui.frigo, l); garderChoix(ui.frigo); form.reset(); rendre(); const inp = $('#frigoTexte'); if (inp) inp.focus(); },
   async auth(form) {
     const fd = new FormData(form); const a = ui.auth;
@@ -1312,7 +1411,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && zoneFene
 // ---------------- Navigation ----------------
 function lireRoute() {
   const r = (location.hash.replace(/^#\/?/, '') || 'agenda').split('?')[0];
-  ui.route = ['agenda', 'courses', 'notes', 'anniv', 'plus', 'reglages', 'planning', 'horaires', 'repas', 'recette', 'frigo'].includes(r) ? r : 'agenda';
+  ui.route = ['agenda', 'courses', 'notes', 'anniv', 'plus', 'reglages', 'planning', 'horaires', 'repas', 'recette', 'frigo', 'astuces', 'astuce', 'probleme'].includes(r) ? r : 'agenda';
   if (ui.route === 'plus') ui.photos = null;
   ui.codeVisible = false;
   if (ui.route === 'anniv') chargerAnniv();

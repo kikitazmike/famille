@@ -1,5 +1,6 @@
 // Reconnaissance vocale (navigateur) et compréhension de phrases simples
 import { ajouterJours, debutJour, jourIso, MOIS } from './dates.js';
+import { lirePhrase } from './astuces.js';
 
 export const voixDisponible = () => !!(window.SpeechRecognition || window.webkitSpeechRecognition);
 
@@ -237,6 +238,12 @@ export function comprendre(texte, prenoms = []) {
       for (let i = 0; i + cible.length <= cles.length; i++) { if (cible.every((w, j) => cles[i + j] === w)) { liste = mots.slice(i, i + cible.length).join(' '); break; } }
       return { type: 'frigo', liste, texte: brut };
     }
+  }
+
+  // Astuces maison : « j'ai une tache de vin sur le canapé », « du calcaire sur le robinet », « des fourmis »
+  {
+    const rep = lirePhrase(brut);
+    if (rep) return { type: 'astuce', reponses: rep, texte: brut };
   }
 
   // Sucre : « est-ce que le Coca c'est bon pour moi ? », « je peux manger une banane ? », « combien de sucre dans les lasagnes ? »
