@@ -594,3 +594,9 @@ header.haut { display: flex; align-items: center; justify-content: space-between
 .ast-ligne.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .ast-ligne b { font-weight: 500; }
 .ast-rappel { margin: 0; font-size: 14px; color: var(--pale); }
+.ast-source { margin: 0; font-size: 14px; color: var(--pale); }
+.ast-source.ok { color: #1F6B3A; }
+.ast-gestion { display: flex; gap: 10px; flex-wrap: wrap; }
+.ast-ligne em { font-style: normal; font-size: 13px; font-weight: 600; margin-left: auto; }
+.ast-ok { color: #1F6B3A; }
+.ast-fam { color: var(--accent-texte); }

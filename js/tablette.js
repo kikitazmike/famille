@@ -9,7 +9,7 @@ import { TAGS, ICONES_RECETTE, recettesTriees, recette, repasAFaire, repasDuJour
 import { avisSucre, infoSucre, sucreRecette, pastilleSucre, EMOJI, COULEUR, LIMITE_JOUR } from './sucre.js';
 import { propositionsArticles, nbPropositions, optionsMenu, iconeArticle, optionsCategories, filtrerGroupes } from './catalogue.js';
 import { fondType, texteType, horaires, typeDuJour } from './planning.js';
-import { PIECES, PRODUITS, astuceDuJour, chercherAstuces, etape, libelles, solution, produitsDe, ficheParId, resumeAvis, favorites } from './astuces.js';
+import { majPerso, masquees, ligneDe, sourceDe, verifiee, astuce as astuceId, PIECES, PRODUITS, astuceDuJour, chercherAstuces, etape, libelles, solution, produitsDe, ficheParId, resumeAvis, favorites } from './astuces.js';
 import { lireAliments, ajouterAliments, categoriesTuiles, tuilesAliments, basculerAliment, cleAliment, queFaire, phraseQueFaire, lireChoix, garderChoix, TEXTE_BASES } from './frigo.js';
 import { dire, direEtAttendre, enTrainDeParler, taire, heureParlee, enumerer, paroleDisponible, nbVoixFr } from './parole.js';
 import { demarrerReveil, arreterReveil } from './reveil.js';
@@ -339,6 +339,7 @@ function majVoyant() {
   z.classList.toggle('on', on);
 }
 function rendre() {
+  majPerso(state.perso);
   majVoyant();
   cadre.style.background = FONDS[moment()];
   if (!ui.session || !state.moi) {
@@ -730,14 +731,26 @@ function ficheAstuceT(a) {
   const av = resumeAvis(state.avis, a.id);
   const mien = (state.avis || []).find((x) => x.astuce === a.id && x.membre === state.moi.id);
   const noms = (l) => l.map((x) => membre(x.membre)).filter(Boolean).map((m) => m.prenom).join(', ');
+  const so = sourceDe(a); const sur = /^tache-/.test(a.id);
   return `<div class="ast-fiche"><h2>${esc(a.titre)}</h2>
+    <p class="ast-source ${verifiee(a) ? 'ok' : ''}">${verifiee(a) ? '✓ Vérifiée · ' : ''}${esc(so.nom)}${so.detail ? ` <small>(${esc(so.detail)})</small>` : ''}${a.modifiee ? ' · <b>modifiée par la famille</b>' : ''}</p>
     <p class="ast-besoin">Il vous faut : <b>${esc(a.besoin)}</b>${produitsDe(a).length ? ` <button class="btn" data-a="astCourses" data-id="${esc(a.id)}">${i('ajouter', 18, 2.2)}Aux courses</button>` : ''}</p>
     <ol class="ast-etapes">${a.etapes.map((e) => `<li>${esc(e)}</li>`).join('')}</ol>
     <div class="ast-attention"><b>Attention :</b> ${esc(a.attention)}</div>
     <div class="ast-avis"><b>Ça a marché ?</b>
       <button class="btn ${mien && mien.avis === 'ok' ? 'fort' : ''}" data-a="astAvis" data-id="${esc(a.id)}" data-v="ok" aria-pressed="${!!(mien && mien.avis === 'ok')}">Oui, nickel</button>
       <button class="btn ${mien && mien.avis === 'ko' ? 'fort' : ''}" data-a="astAvis" data-id="${esc(a.id)}" data-v="ko" aria-pressed="${!!(mien && mien.avis === 'ko')}">Pas vraiment</button>
-      <small>${av.ok.length ? `Ça a marché pour ${esc(noms(av.ok))}.` : 'Pas encore testée par la famille.'}</small></div></div>`;
+      <small>${av.ok.length ? `Ça a marché pour ${esc(noms(av.ok))}.` : 'Pas encore testée par la famille.'}</small></div>
+    ${sur ? '' : `<div class="ast-gestion"><button class="btn" data-a="astModifier" data-id="${esc(a.id)}">${i('modifier', 18)}Modifier</button>${a.modifiee ? `<button class="btn" data-a="astOriginal" data-id="${esc(a.id)}">Remettre l’original</button>` : ''}<button class="btn" style="color:#B3261E" data-a="astSupprimer" data-id="${esc(a.id)}">Supprimer</button></div>`}</div>`;
+}
+function formAstuceT(a) {
+  fenetre(a ? 'Modifier l’astuce' : 'Nouvelle astuce', `<form data-form="astuce" data-id="${a ? esc(a.id) : ''}" style="display:flex;flex-direction:column;gap:14px">
+    <label class="champ">Titre<input name="titre" required maxlength="120" value="${esc(a ? a.titre : '')}"></label>
+    <div class="rangee"><label class="champ">Pièce<select name="cat">${PIECES.map(([v, l, ic]) => `<option value="${v}" ${(a ? a.cat : 'divers') === v ? 'selected' : ''}>${ic} ${esc(l)}</option>`).join('')}</select></label>
+      <label class="champ">Il vous faut<input name="besoin" maxlength="200" value="${esc(a && a.besoin !== '—' ? a.besoin : '')}"></label></div>
+    <label class="champ">Étapes (une par ligne)<textarea name="etapes" rows="5" maxlength="3600" required style="padding:12px 16px;border-radius:14px;border:1px solid #DCD2C3;font-size:18px">${esc(a ? a.etapes.join('\n') : '')}</textarea></label>
+    <label class="champ">Attention (facultatif)<input name="attention" maxlength="300" value="${esc(a ? a.attention : '')}"></label>
+    <div class="rangee"><button class="gros-btn">Enregistrer</button><button type="button" class="gros-btn second" data-a="fermer">Annuler</button></div></form>`);
 }
 function pageAstuces() {
   const st = ui.ast; const rep = st.rep; const e = etape(rep);
@@ -756,13 +769,15 @@ function pageAstuces() {
       ${!rep.length ? `<p class="ast-dire">${voixOk() ? 'Ou appuyez sur <b>Parler</b> et dites : « j’ai une tache de vin sur le canapé ».' : ''}</p>` : ''}`;
   }
   const l = chercherAstuces('', st.piece, st.prod); const fav = favorites(state.avis); const adj = astuceDuJour();
-  const ligne = (a) => `<button class="ast-ligne ${st.id === a.id ? 'on' : ''}" data-a="astOuvrir" data-id="${esc(a.id)}"><span>${(PIECES.find((p) => p[0] === a.cat) || ['', '', '💡'])[2]}</span><b>${esc(a.titre)}</b></button>`;
+  const ligne = (a) => `<button class="ast-ligne ${st.id === a.id ? 'on' : ''}" data-a="astOuvrir" data-id="${esc(a.id)}"><span>${(PIECES.find((p) => p[0] === a.cat) || ['', '', '💡'])[2]}</span><b>${esc(a.titre)}</b>${verifiee(a) ? '<em class="ast-ok">✓</em>' : a.src === 'famille' ? '<em class="ast-fam">Famille</em>' : ''}</button>`;
   const droite = `<button class="ast-jour grand" data-a="astOuvrir" data-id="${adj.id}"><small>Astuce du jour</small><span>${esc(adj.titre)}</span></button>
     ${fav.length ? `<h3>Les favorites de la famille</h3>${fav.map(ligne).join('')}` : ''}
     <div class="ast-filtres">${PIECES.map(([v, n, ic]) => `<button class="${st.piece === v ? 'on' : ''}" data-a="astPiece" data-v="${v}" aria-pressed="${st.piece === v}">${ic} ${esc(n)}</button>`).join('')}</div>
     <div class="ast-filtres">${PRODUITS.map((v) => `<button class="${st.prod === v ? 'on' : ''}" data-a="astProd" data-v="${esc(v)}" aria-pressed="${st.prod === v}">${esc(v)}</button>`).join('')}</div>
-    <h3>${st.piece || st.prod ? 'Résultats' : 'Toutes les astuces'} · ${l.length}</h3>${l.map(ligne).join('') || '<p class="vide">Aucune astuce.</p>'}`;
-  return { titre: 'Astuces maison <small>· nettoyage et grand-mère</small>', outils: '',
+    <h3>${st.piece || st.prod ? 'Résultats' : 'Toutes les astuces'} · ${l.length}</h3>${l.map(ligne).join('') || '<p class="vide">Aucune astuce.</p>'}
+    ${masquees().length ? `<h3>Astuces supprimées · ${masquees().length}</h3>${masquees().map((m) => `<div class="ast-ligne"><b>${esc(m.a.titre)}</b><button class="btn" style="margin-left:auto" data-a="astRemettre" data-v="${m.ligne}">Remettre</button></div>`).join('')}` : ''}
+    <p class="ast-rappel">✓ = vérifiée par un organisme officiel (ADEME, Anses, Santé.fr) ou un test Que Choisir.</p>`;
+  return { titre: 'Astuces maison <small>· nettoyage et grand-mère</small>', outils: `<button class="btn" data-a="astAjouter">${i('ajouter', 18, 2.2)}Ajouter une astuce</button>`,
     corps: `<div class="ast-page"><div class="ast-gauche">${gauche}</div><div class="ast-droite">${droite}</div></div>
       <p class="ast-rappel">Ne jamais mélanger javel et vinaigre (ou un autre acide) : ça dégage un gaz toxique.</p>` };
 }
@@ -1461,11 +1476,25 @@ function annonces() {
 
 // ---------- Actions ----------
 const actions = {
+  astAjouter() { formAstuceT(null); },
+  astModifier(d) { const a = astuceId(d.id); if (a) formAstuceT(a); },
+  astSupprimer(d) {
+    const a = astuceId(d.id); if (!a) return;
+    confirmer('Supprimer l’astuce ?', `« ${a.titre} » sera supprimée pour toute la famille.`, 'Supprimer', async () => {
+      const r = ligneDe(a.id);
+      if (a.base === null && r) await ecrire({ cle: 'perso', op: 'delete', ligne: { id: r.id } });
+      else if (r) await ecrire({ cle: 'perso', op: 'update', ligne: { id: r.id, masquee: true } });
+      else await ecrire({ cle: 'perso', op: 'insert', ligne: { id: nouvelId(), base: a.id, cat: a.cat, titre: a.titre, besoin: a.besoin, etapes: a.etapes, attention: a.attention, masquee: true, auteur: state.moi.id, created_at: new Date().toISOString() } });
+      ui.ast.id = null; rendre();
+    });
+  },
+  astOriginal(d) { const r = ligneDe(d.id); if (r) confirmer('Remettre l’original ?', 'Les modifications de la famille seront effacées.', 'Remettre', () => ecrire({ cle: 'perso', op: 'delete', ligne: { id: r.id } })); },
+  astRemettre(d) { return ecrire({ cle: 'perso', op: 'delete', ligne: { id: d.v } }).then(() => toast('Astuce remise.')); },
   astOuvrirPage(d) { ui.ast = { ...ui.ast, rep: [], id: d.id || null }; ui.page = 'astuces'; rendre(); },
   astNouveau() { ui.ast.rep = []; ui.ast.id = null; rendre(); },
   astRep(d) { ui.ast.rep = [...ui.ast.rep, d.v]; ui.ast.id = null; rendre(); const e = etape(ui.ast.rep); if (e.fini) { const a = solution(ui.ast.rep); if (a) parlerSi(`${a.titre}. ${a.etapes.join(' ')}`); } },
   astRetour() { ui.ast.rep = ui.ast.rep.slice(0, -1); rendre(); },
-  astOuvrir(d) { ui.ast.id = d.id; rendre(); const c = zPage.querySelector('.ast-gauche'); if (c) c.scrollTop = 0; },
+  astOuvrir(d) { ui.ast.id = d.id; rendre(); const c = zPage.querySelector('.page-corps'); if (c) c.scrollTop = 0; },
   astPiece(d) { ui.ast.piece = ui.ast.piece === d.v ? null : d.v; rendre(); },
   astProd(d) { ui.ast.prod = ui.ast.prod === d.v ? null : d.v; rendre(); },
   astCourses(d) {
@@ -1645,6 +1674,18 @@ const changements = {
   modeVoix(el) { reglages.voix = el.value; sauverReglages(); if (el.value === 'locale') preparerVoixLocale().catch(() => {}); rendre(); }
 };
 const formulaires = {
+  async astuce(f) {
+    const fd = new FormData(f);
+    const titre = (fd.get('titre') || '').toString().trim().slice(0, 120);
+    const etapes = (fd.get('etapes') || '').toString().split('\n').map((x) => x.trim().replace(/^\d+[.)-]\s*/, '')).filter(Boolean).slice(0, 12).map((x) => x.slice(0, 300));
+    if (!titre || !etapes.length) return toast('Il faut au moins un titre et une étape.');
+    const champs = { titre, cat: PIECES.some((p) => p[0] === fd.get('cat')) ? fd.get('cat') : 'divers', besoin: (fd.get('besoin') || '').toString().trim().slice(0, 200), etapes, attention: (fd.get('attention') || '').toString().trim().slice(0, 300) };
+    const id = f.dataset.id; const a = id ? astuceId(id) : null; const r = a ? ligneDe(a.id) : null;
+    if (r) await ecrire({ cle: 'perso', op: 'update', ligne: { id: r.id, ...champs, masquee: false } });
+    else if (a) await ecrire({ cle: 'perso', op: 'insert', ligne: { id: nouvelId(), base: a.id, ...champs, masquee: false, auteur: state.moi.id, created_at: new Date().toISOString() } });
+    else { const nid = nouvelId(); await ecrire({ cle: 'perso', op: 'insert', ligne: { id: nid, base: null, ...champs, masquee: false, auteur: state.moi.id, created_at: new Date().toISOString() } }); ui.ast.id = 'p-' + nid; }
+    fermer(); toast(a ? 'Astuce modifiée pour toute la famille.' : 'Astuce ajoutée pour toute la famille.'); rendre();
+  },
   savoir(form, bouton) { const q = String(new FormData(form).get('q') || '').trim(); if (!q) return; return afficherSavoir(bouton && bouton.value === 'def' ? 'def' : 'wiki', q, false); },
   async musique(form) { const q = String(new FormData(form).get('q') || '').trim(); if (!q) return; form.reset(); const r = await lancerMusique(q, false); toast(r); },
   frigo(form) { const l = lireAliments(new FormData(form).get('t')); if (!l.length) return; ui.frigo = ajouterAliments(ui.frigo, l); garderChoix(ui.frigo); form.reset(); rendre(); },

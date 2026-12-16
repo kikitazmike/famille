@@ -15,7 +15,7 @@ import { avisSucre, infoSucre, sucreRecette, pastilleSucre, EMOJI, LIMITE_JOUR }
 import { TAGS, ICONES_RECETTE, recettesTriees, recette, repasAFaire, repasDuJour, ingredients, opsCourses, prevoir, ingredientsAFaire, lireIngredients, lireDictee, isoJour, cleNom, chercherRecette, sansDoublons, dejaDansListe } from './repas.js';
 import { propositionsArticles, nbPropositions, optionsMenu, iconeArticle, optionsCategories, filtrerGroupes } from './catalogue.js';
 import { alimentsProposes, lireAliments, ajouterAliments, queFaire, lireChoix, garderChoix, TEXTE_BASES } from './frigo.js';
-import { PIECES, PRODUITS, ASTUCES, astuceDuJour, chercherAstuces, etape, libelles, solution, produitsDe, ficheParId, resumeAvis, favorites } from './astuces.js';
+import { majPerso, masquees, ligneDe, origine, sourceDe, verifiee, astuce as astuceId, PIECES, PRODUITS, ASTUCES, astuceDuJour, chercherAstuces, etape, libelles, solution, produitsDe, ficheParId, resumeAvis, favorites } from './astuces.js';
 import { COULEURS_PLANNING, fondType, texteType, iso as isoJ, hm, horaires, dureeH, typesDe, typeParId, typeDuJour, opsJour, poserJour, creerBase, lirePlanning, lirePhoto } from './planning.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -307,7 +307,9 @@ function ficheAstuceHtml(a) {
   const mien = state.moi ? (state.avis || []).find((x) => x.astuce === a.id && x.membre === state.moi.id) : null;
   const noms = (l) => l.map((x) => membre(x.membre)).filter(Boolean).map((m) => m.prenom).join(', ');
   const prods = produitsDe(a);
+  const so = sourceDe(a); const sur = /^tache-/.test(a.id);
   return `<div class="carte ast-fiche"><h2>${esc(a.titre)}</h2>
+      <p class="ast-source ${verifiee(a) ? 'ok' : ''}">${verifiee(a) ? '✓ Vérifiée · ' : ''}${so.url ? `<a href="${esc(so.url)}" target="_blank" rel="noopener">${esc(so.nom)}</a>` : esc(so.nom)}${so.detail ? ` <small>(${esc(so.detail)})</small>` : ''}${a.modifiee ? ' · <b>modifiée par la famille</b>' : ''}</p>
       <p class="ast-besoin">Il vous faut : <b>${esc(a.besoin)}</b></p>
       ${prods.length ? `<button class="bouton second petit" data-a="astCourses" data-id="${esc(a.id)}">${i('ajouter', 16, 2.2)}Ajouter aux courses</button>` : ''}
       <ol class="ast-etapes">${a.etapes.map((e) => `<li>${esc(e)}</li>`).join('')}</ol></div>
@@ -315,16 +317,27 @@ function ficheAstuceHtml(a) {
     <div class="carte ast-avis"><h2>Ça a marché ?</h2>
       <div class="actions"><button class="bouton ${mien && mien.avis === 'ok' ? '' : 'second'}" data-a="astAvis" data-id="${esc(a.id)}" data-v="ok" aria-pressed="${!!(mien && mien.avis === 'ok')}">Oui, nickel</button>
       <button class="bouton ${mien && mien.avis === 'ko' ? '' : 'second'}" data-a="astAvis" data-id="${esc(a.id)}" data-v="ko" aria-pressed="${!!(mien && mien.avis === 'ko')}">Pas vraiment</button></div>
-      <p class="aide" style="margin:0">${av.ok.length ? `Ça a marché pour ${esc(noms(av.ok))}.` : 'Personne ne l’a encore testée.'}${av.ko.length ? ` Pas pour ${esc(noms(av.ko))}.` : ''}</p></div>`;
+      <p class="aide" style="margin:0">${av.ok.length ? `Ça a marché pour ${esc(noms(av.ok))}.` : 'Personne ne l’a encore testée.'}${av.ko.length ? ` Pas pour ${esc(noms(av.ko))}.` : ''}</p></div>
+    ${sur ? '' : `<div class="actions"><button class="bouton second" data-a="astModifier" data-id="${esc(a.id)}">${i('modifier', 18)}Modifier</button>${a.modifiee ? `<button class="bouton second" data-a="astOriginal" data-id="${esc(a.id)}">Remettre l’original</button>` : ''}<button class="bouton danger" data-a="astSupprimer" data-id="${esc(a.id)}">Supprimer</button></div>`}`;
+}
+function formAstuce(a) {
+  ouvrirFenetre(a ? 'Modifier l’astuce' : 'Nouvelle astuce', `<form data-form="astuce" data-id="${a ? esc(a.id) : ''}" style="display:flex;flex-direction:column;gap:.9rem">
+    ${a && a.src !== 'famille' ? `<p class="aide" style="margin:0">Astuce d’origine : ${esc(sourceDe(a).nom)}. Ta version remplacera celle-ci pour toute la famille (tu pourras remettre l’original).</p>` : ''}
+    <label class="champ">Titre<input name="titre" required maxlength="120" value="${esc(a ? a.titre : '')}" placeholder="Raviver le linge blanc"></label>
+    <label class="champ">Pièce<select name="cat">${PIECES.map(([v, l, ic]) => `<option value="${v}" ${(a ? a.cat : 'divers') === v ? 'selected' : ''}>${ic} ${esc(l)}</option>`).join('')}</select></label>
+    <label class="champ">Il vous faut<input name="besoin" maxlength="200" value="${esc(a && a.besoin !== '—' ? a.besoin : '')}" placeholder="Percarbonate de soude, eau chaude"></label>
+    <label class="champ">Étapes (une par ligne)<textarea name="etapes" rows="5" maxlength="3600" required placeholder="Mettre 2 cuillères dans le tambour&#10;Laver à 40 °C">${esc(a ? a.etapes.join('\n') : '')}</textarea></label>
+    <label class="champ">Attention (facultatif)<input name="attention" maxlength="300" value="${esc(a ? a.attention : '')}" placeholder="Pas sur la laine"></label>
+    <div class="actions"><button class="bouton" type="submit">Enregistrer</button><button class="bouton second" type="button" data-a="fermer">Annuler</button></div></form>`);
 }
 function ecranAstuces() {
   const st = ui.ast; const l = chercherAstuces(st.q, st.piece, st.prod); const adj = astuceDuJour(); const fav = favorites(state.avis);
   const filtre = !!(st.q || st.piece || st.prod);
-  const ligne = (a) => `<button class="article ast-ligne" data-a="astOuvrir" data-id="${esc(a.id)}"><span class="ast-ic" aria-hidden="true">${(PIECES.find((p) => p[0] === a.cat) || ['', '', '💡'])[2]}</span><span class="ast-tx"><b>${esc(a.titre)}</b><small>${esc(a.besoin)}</small></span>${i('droite', 18)}</button>`;
+  const ligne = (a) => `<button class="article ast-ligne" data-a="astOuvrir" data-id="${esc(a.id)}"><span class="ast-ic" aria-hidden="true">${(PIECES.find((p) => p[0] === a.cat) || ['', '', '💡'])[2]}</span><span class="ast-tx"><b>${esc(a.titre)}</b><small>${verifiee(a) ? '<span class="ast-ok">✓ ' + esc(sourceDe(a).nom) + '</span> · ' : a.src === 'famille' ? '<span class="ast-fam">Famille</span> · ' : ''}${esc(a.besoin)}</small></span>${i('droite', 18)}</button>`;
   return `${entete('Astuces maison', 'Nettoyage et astuces de grand-mère')}
     <div class="pl-barre"><a href="#/plus" class="lien-planning">${i('gauche', 16, 2.2)}Plus</a></div>
     <form class="ajout" data-form="astChercher" autocomplete="off"><label class="sr" for="astQ">Chercher une astuce</label><input id="astQ" name="q" maxlength="80" value="${esc(st.q)}" placeholder="Tache de vin, calcaire, fourmis…" enterkeyhint="search"><button class="bouton" aria-label="Chercher">${i('droite', 18)}</button></form>
-    <a class="bouton" href="#/probleme" data-a="astNouveau">J'ai un problème : 3 questions, la bonne astuce</a>
+    <div class="actions"><a class="bouton" href="#/probleme" data-a="astNouveau">J'ai un problème</a><button class="bouton second" data-a="astAjouter">${i('ajouter', 18, 2.2)}Ajouter une astuce</button></div>
     ${!filtre ? `<button class="carte ast-jour-carte" data-a="astOuvrir" data-id="${adj.id}"><small>Astuce du jour</small><b>${esc(adj.titre)}</b><span>${esc(adj.etapes[0])}</span></button>` : ''}
     ${!filtre && fav.length ? `<h2 class="titre-section">Les favorites de la famille</h2><div class="liste">${fav.map(ligne).join('')}</div>` : ''}
     <h2 class="titre-section">Par pièce</h2>
@@ -333,6 +346,8 @@ function ecranAstuces() {
     <div class="puces" style="flex-wrap:wrap">${PRODUITS.map((v) => `<button class="puce ${st.prod === v ? 'on' : ''}" data-a="astProd" data-v="${esc(v)}" aria-pressed="${st.prod === v}">${esc(v)}</button>`).join('')}</div>
     <h2 class="titre-section">${filtre ? 'Résultats' : 'Toutes les astuces'} <small>· ${l.length}</small>${filtre ? ' <button class="lien" data-a="astEffacer">Tout effacer</button>' : ''}</h2>
     <div class="liste">${l.map(ligne).join('') || '<p class="vide">Aucune astuce trouvée. Essaie « J’ai un problème ».</p>'}</div>
+    ${masquees().length ? `<details class="ast-masquees"><summary>Astuces supprimées · ${masquees().length}</summary>${masquees().map((m) => `<div class="article"><span class="ast-tx"><b>${esc(m.a.titre)}</b></span><button class="bouton second petit" data-a="astRemettre" data-v="${m.ligne}">Remettre</button></div>`).join('')}</details>` : ''}
+    <p class="aide" style="margin:0">✓ Vérifiée = conseil d’un organisme officiel (ADEME, Anses, Santé.fr) ou d’un test Que Choisir. Les autres sont des astuces de grand-mère ou de la famille.</p>
     <div class="ast-attention" role="note"><b>À savoir :</b> ne jamais mélanger javel et vinaigre (ou un autre acide) : ça dégage un gaz toxique. Toujours tester sur un coin caché.</div>`;
 }
 function ecranAstuce() {
@@ -451,6 +466,7 @@ function ecranNouveauMdp() {
 
 // ---------------- Rendu ----------------
 function rendre() {
+  majPerso(state.perso);
   const actif = document.activeElement;
   const garder = actif && actif.id && contenu.contains(actif) ? { id: actif.id, v: actif.value, s: actif.selectionStart } : null;
   let html;
@@ -1007,6 +1023,20 @@ function planifierRappels() {
 
 // ---------------- Actions ----------------
 const actions = {
+  astAjouter() { formAstuce(null); },
+  astModifier(d) { const a = astuceId(d.id); if (a) formAstuce(a); },
+  astSupprimer(d) {
+    const a = astuceId(d.id); if (!a) return;
+    confirmer('Supprimer l’astuce ?', `« ${a.titre} » sera supprimée pour toute la famille.${a.src !== 'famille' || a.modifiee ? ' Elle restera dans « Astuces supprimées » pour pouvoir la remettre.' : ''}`, 'Supprimer', async () => {
+      const r = ligneDe(a.id);
+      if (a.base === null && r) await ecrire({ cle: 'perso', op: 'delete', ligne: { id: r.id } });
+      else if (r) await ecrire({ cle: 'perso', op: 'update', ligne: { id: r.id, masquee: true } });
+      else await ecrire({ cle: 'perso', op: 'insert', ligne: { id: nouvelId(), base: a.id, cat: a.cat, titre: a.titre, besoin: a.besoin, etapes: a.etapes, attention: a.attention, masquee: true, auteur: state.moi.id, created_at: new Date().toISOString() } });
+      if (location.hash === '#/astuce') location.hash = '#/astuces'; else rendre();
+    });
+  },
+  astOriginal(d) { const r = ligneDe(d.id); if (!r) return; confirmer('Remettre l’original ?', 'Les modifications de la famille sur cette astuce seront effacées.', 'Remettre', () => ecrire({ cle: 'perso', op: 'delete', ligne: { id: r.id } })); },
+  astRemettre(d) { return ecrire({ cle: 'perso', op: 'delete', ligne: { id: d.v } }).then(() => toast('Astuce remise.')); },
   astNouveau() { ui.ast.rep = []; if (location.hash !== '#/probleme') location.hash = '#/probleme'; else rendre(); },
   astRep(d) { ui.ast.rep = [...ui.ast.rep, d.v]; rendre(); window.scrollTo(0, 0); },
   astRetour() { ui.ast.rep = ui.ast.rep.slice(0, -1); rendre(); },
@@ -1274,6 +1304,19 @@ const changements = {
 };
 
 const formulaires = {
+  async astuce(f) {
+    const fd = new FormData(f);
+    const titre = (fd.get('titre') || '').toString().trim().slice(0, 120);
+    const etapes = (fd.get('etapes') || '').toString().split('\n').map((x) => x.trim().replace(/^\d+[.)-]\s*/, '')).filter(Boolean).slice(0, 12).map((x) => x.slice(0, 300));
+    if (!titre || !etapes.length) return toast('Il faut au moins un titre et une étape.');
+    const champs = { titre, cat: PIECES.some((p) => p[0] === fd.get('cat')) ? fd.get('cat') : 'divers', besoin: (fd.get('besoin') || '').toString().trim().slice(0, 200), etapes, attention: (fd.get('attention') || '').toString().trim().slice(0, 300) };
+    const id = f.dataset.id; const a = id ? astuceId(id) : null; const r = a ? ligneDe(a.id) : null;
+    if (r) await ecrire({ cle: 'perso', op: 'update', ligne: { id: r.id, ...champs, masquee: false } });
+    else if (a) await ecrire({ cle: 'perso', op: 'insert', ligne: { id: nouvelId(), base: a.id, ...champs, masquee: false, auteur: state.moi.id, created_at: new Date().toISOString() } });
+    else { const nid = nouvelId(); await ecrire({ cle: 'perso', op: 'insert', ligne: { id: nid, base: null, ...champs, masquee: false, auteur: state.moi.id, created_at: new Date().toISOString() } }); ui.ast.id = 'p-' + nid; }
+    fermerFenetre(); toast(a ? 'Astuce modifiée pour toute la famille.' : 'Astuce ajoutée pour toute la famille.');
+    if (!a) { ui.ast.retour = 'astuces'; location.hash = '#/astuce'; } else rendre();
+  },
   astChercher(f) { ui.ast.q = (new FormData(f).get('q') || '').toString().trim().slice(0, 80); rendre(); },
   frigo(form) { const l = lireAliments(new FormData(form).get('t')); if (!l.length) return; ui.frigo = ajouterAliments(ui.frigo, l); garderChoix(ui.frigo); form.reset(); rendre(); const inp = $('#frigoTexte'); if (inp) inp.focus(); },
   async auth(form) {

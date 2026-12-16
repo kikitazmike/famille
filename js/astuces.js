@@ -4,11 +4,24 @@ export const PIECES = [
   ['cuisine', 'Cuisine', '🍳'], ['bain', 'Salle de bain', '🛁'], ['linge', 'Linge & taches', '👕'],
   ['sols', 'Sols & vitres', '🪟'], ['insectes', 'Insectes', '🐜'], ['divers', 'Divers', '✨']
 ];
-export const PRODUITS = ['Vinaigre blanc', 'Bicarbonate', 'Savon noir', 'Savon de Marseille', 'Citron', 'Cristaux de soude', 'Sel', 'Lavande'];
+export const PRODUITS = ['Vinaigre blanc', 'Bicarbonate', 'Percarbonate', 'Savon noir', 'Savon de Marseille', 'Citron', 'Cristaux de soude', 'Sel', 'Lavande'];
 
-const A = (id, cat, prods, titre, besoin, etapes, attention) => ({ id, cat, prods, titre, besoin, etapes, attention });
+// Sources : astuces vérifiées par un organisme officiel ou un test de laboratoire, sinon « astuce de grand-mère »
+export const SOURCES = {
+  ademe: { nom: 'ADEME', detail: 'Agence de la transition écologique', url: 'https://agirpourlatransition.ademe.fr/particuliers/amenager-maison/entretenir/ingredients-base-menage-ecologique' },
+  anses: { nom: 'Anses', detail: 'Agence nationale de sécurité sanitaire', url: 'https://www.anses.fr/fr/content/desherbant-fait-maison-ne-jamais-melanger-javel-et-vinaigre' },
+  sante: { nom: 'Santé.fr', detail: 'Service public d’information en santé', url: 'https://www.sante.fr/enbref-6-conseils-pour-faire-vos-produits-maison-en-toute-securite' },
+  qc: { nom: 'Que Choisir', detail: 'tests en laboratoire', url: 'https://www.quechoisir.org/conseils-lessives-conseils-n6091/' },
+  fabricant: { nom: 'Mode d’emploi des fabricants', detail: 'dosages indiqués sur les paquets', url: null },
+  gm: { nom: 'Astuce de grand-mère', detail: 'non vérifiée par un organisme', url: null },
+  famille: { nom: 'Astuce de la famille', detail: '', url: null }
+};
+export const sourceDe = (a) => SOURCES[(a && a.src) || 'gm'] || SOURCES.gm;
+export const verifiee = (a) => ['ademe', 'anses', 'sante', 'qc'].includes(a && a.src);
 
-export const ASTUCES = [
+const A = (id, cat, prods, titre, besoin, etapes, attention, src = 'gm') => ({ id, cat, prods, titre, besoin, etapes, attention, src });
+
+const BASE = [
   // Cuisine
   A('bouilloire', 'cuisine', ['Vinaigre blanc'], 'Détartrer la bouilloire', 'Vinaigre blanc',
     ['Remplir la bouilloire moitié eau, moitié vinaigre blanc.', 'Faire bouillir, puis laisser agir 1 heure, bouilloire débranchée.', 'Vider, rincer, puis faire bouillir une fois de l’eau claire et la jeter.'],
@@ -63,16 +76,19 @@ export const ASTUCES = [
   A('col', 'linge', ['Savon de Marseille'], 'Col de chemise jauni', 'Savon de Marseille',
     ['Mouiller le col.', 'Frotter avec du savon de Marseille et laisser agir 30 minutes.', 'Laver en machine comme d’habitude.'],
     'tester d’abord sur un tissu de couleur.'),
-  A('blanc', 'linge', ['Bicarbonate'], 'Raviver le linge blanc', 'Bicarbonate',
-    ['Ajouter 2 cuillères à soupe de bicarbonate dans le bac à lessive.', 'Laver comme d’habitude.'],
-    'pas de bicarbonate sur la laine ni la soie.'),
+  A('frotter', 'linge', ['Savon de Marseille'], 'Taches : frotter, puis laver à 40 °C', 'Savon de Marseille',
+    ['Mouiller la tache et la frotter avec du savon de Marseille.', 'Laver en machine à 40 °C, voire 30 °C : c’est suffisant avec les lessives actuelles.', 'Garder le 60 °C pour le linge de maison et le linge de bébé.'],
+    'le bicarbonate est quasiment sans effet sur les taches grasses, de café ou de vin (test Que Choisir).', 'qc'),
+  A('blanc', 'linge', ['Percarbonate'], 'Raviver le linge blanc', 'Percarbonate de soude',
+    ['En machine : 1 à 2 cuillères à soupe de percarbonate dans le tambour, avec la lessive.', 'Lancer un lavage à 40 °C minimum (60 °C pour le meilleur résultat).', 'Linge très gris : le faire tremper une nuit dans 3 litres d’eau chaude (40 °C) avec 2 cuillères à soupe.'],
+    'gants conseillés. Pas sur la laine ni la soie. Couleurs : 30 minutes de trempage maximum. Ne pas mélanger avec du vinaigre ni de la javel.', 'fabricant'),
   A('adoucissant', 'linge', ['Vinaigre blanc'], 'Adoucissant naturel', 'Vinaigre blanc',
     ['Verser un petit verre de vinaigre blanc dans le bac à adoucissant.', 'Lancer le lavage normal : l’odeur disparaît au séchage.'],
     'ne pas mettre en même temps qu’un produit javellisé.'),
   // Sols & vitres
-  A('carrelage', 'sols', ['Savon noir'], 'Lavage des carrelages', 'Savon noir',
-    ['Diluer une cuillère à soupe de savon noir dans 5 litres d’eau chaude.', 'Laver à la serpillière bien essorée.', 'Pas besoin de rincer.'],
-    'pas sur le parquet vitrifié : trop d’eau l’abîme.'),
+  A('carrelage', 'sols', ['Savon noir'], 'Lavage des sols carrelés', 'Savon noir',
+    ['Diluer une cuillère à soupe de savon noir dans un seau d’eau chaude.', 'Laver à la serpillière bien essorée.', 'Pas besoin de rincer.'],
+    'pas sur le parquet vitrifié : trop d’eau l’abîme.', 'ademe'),
   A('vitres', 'sols', ['Vinaigre blanc'], 'Vitres sans traces', 'Eau, vinaigre blanc, papier journal',
     ['Mélanger moitié eau, moitié vinaigre blanc.', 'Laver la vitre avec une éponge, puis passer la raclette.', 'Finir les traces au papier journal froissé.'],
     'éviter de faire les vitres en plein soleil : ça sèche trop vite et laisse des traces.'),
@@ -110,8 +126,63 @@ export const ASTUCES = [
     'pas pour les objets seulement plaqués argent très abîmés.'),
   A('lavelinge', 'divers', ['Vinaigre blanc'], 'Lave-linge qui sent', 'Vinaigre blanc',
     ['Verser 1 litre de vinaigre blanc dans le tambour vide.', 'Lancer un programme à 60 °C sans linge.', 'Nettoyer aussi le joint de la porte.'],
-    'une fois par mois suffit, pas plus souvent.')
+    'une fois par mois suffit, pas plus souvent.'),
+  // Vérifiées (ADEME, Anses, Santé.fr, Que Choisir)
+  A('four-citron', 'cuisine', ['Citron'], 'Four qui sent ou un peu sale', 'Deux citrons',
+    ['Presser le jus de deux citrons dans un plat allant au four.', 'Mettre le plat dans le four allumé pendant 20 minutes.', 'Éteindre, laisser reposer, puis essuyer les parois avec un chiffon humide.'],
+    'attendre que le four ait un peu refroidi avant d’essuyer.', 'ademe'),
+  A('cafetiere', 'cuisine', ['Vinaigre blanc'], 'Détartrer la cafetière', 'Vinaigre blanc',
+    ['Remplir le réservoir moitié eau, moitié vinaigre blanc.', 'Faire passer comme un café, sans café.', 'Faire passer ensuite deux fois de l’eau claire.'],
+    'vérifier la notice : certaines machines à capsules demandent leur propre détartrant.', 'ademe'),
+  A('casseroles', 'cuisine', ['Vinaigre blanc'], 'Casseroles ternes ou tachées de calcaire', 'Vinaigre blanc',
+    ['Verser un fond de vinaigre blanc dans la casserole.', 'Laisser agir 30 minutes.', 'Frotter, puis rincer à l’eau.'],
+    'pas sur l’aluminium ni la fonte brute.', 'ademe'),
+  A('marc-cafe', 'divers', [], 'Mauvaises odeurs dans un placard ou le frigo', 'Marc de café bien sec',
+    ['Faire sécher le marc de café.', 'Le mettre dans une coupelle ouverte.', 'Le poser dans le placard ou le frigo, à changer chaque semaine.'],
+    'le marc humide peut moisir : bien le sécher avant.', 'ademe'),
+  A('canalisation', 'bain', [], 'Évier ou lavabo bouché', 'Une ventouse, un furet',
+    ['Enlever l’eau stagnante et ce qui est visible dans la bonde.', 'Pomper fort avec la ventouse, en bouchant le trop-plein avec un chiffon.', 'Si ça résiste, passer un furet dans le tuyau.'],
+    'éviter les déboucheurs chimiques : ils sont corrosifs et dangereux à mélanger.', 'ademe'),
+  A('bois', 'divers', [], 'Nourrir un meuble en bois', 'Huile de lin',
+    ['Dépoussiérer le meuble.', 'Appliquer un peu d’huile de lin avec un chiffon, dans le sens du bois.', 'Laisser pénétrer puis essuyer l’excédent.'],
+    'les chiffons imbibés d’huile de lin peuvent s’enflammer seuls : les laisser sécher à plat dehors ou les mettre dans un bocal d’eau fermé.', 'ademe'),
+  A('vapeur', 'sols', [], 'Nettoyer sans produit', 'Un nettoyeur vapeur',
+    ['Passer le nettoyeur vapeur sur les sols carrelés et les vitres.', 'La vapeur dégraisse sans produit chimique.', 'Essuyer les vitres avec une microfibre sèche.'],
+    'pas de vapeur sur le parquet ni sur les sols plastiques collés.', 'ademe'),
+  A('javel-vinaigre', 'divers', ['Vinaigre blanc'], 'Ne jamais mélanger javel et vinaigre', '—',
+    ['Javel + vinaigre (ou un détartrant) dégage du chlore gazeux, très toxique.', 'Rincer à l’eau claire entre deux produits différents.', 'Ne jamais diluer la javel dans de l’eau chaude.'],
+    'en cas de malaise : aérer, sortir de la pièce et appeler le 15, le 112 ou un centre antipoison (01 45 42 59 59).', 'anses'),
+  A('contenant', 'divers', [], 'Bien ranger ses produits ménagers', 'Les flacons d’origine, des étiquettes',
+    ['Garder chaque produit dans son flacon d’origine.', 'Si vous faites un produit maison, l’étiqueter clairement, jamais dans une bouteille alimentaire.', 'Ranger les produits hors de portée des enfants, jamais au frigo.'],
+    'beaucoup d’intoxications viennent d’un produit transvasé dans une bouteille d’eau ou de soda.', 'anses'),
+  A('produits-maison', 'divers', [], 'Faire ses produits maison en sécurité', 'Gants, lunettes, un endroit aéré',
+    ['Porter des gants (et des lunettes avec les cristaux de soude).', 'Aérer pendant le ménage.', 'Garder peu d’ingrédients et respecter les doses : ne jamais surdoser.'],
+    'pas d’huiles essentielles dans les produits de ménage : elles irritent les voies respiratoires et peuvent donner des allergies.', 'sante'),
+  A('lavage-40', 'linge', [], 'Bien laver sans gaspiller', 'Lessive habituelle',
+    ['Laver le linge courant à 30 ou 40 °C.', 'Remplir le tambour (sans tasser) pour économiser l’eau et l’électricité.', 'Trier : ne pas mélanger le blanc avec des couleurs vives.'],
+    'réduire un peu la lessive si la machine n’est pas pleine.', 'qc')
 ];
+
+
+// ---------- Astuces de la famille (ajoutées, modifiées, supprimées) ----------
+// Lignes de la table astuces_perso : base = id d'une astuce d'origine (modifiée ou masquée), sinon astuce ajoutée
+let PERSO = [];
+export let ASTUCES = BASE.slice();
+const deLigne = (r) => ({ id: r.base || 'p-' + r.id, ligne: r.id, base: r.base || null, cat: r.cat || 'divers', titre: r.titre || 'Sans titre', besoin: r.besoin || '',
+  etapes: Array.isArray(r.etapes) ? r.etapes : [], attention: r.attention || '', src: r.base ? 'famille' : 'famille', modifiee: !!r.base,
+  prods: PRODUITS.filter((p) => (r.besoin || '').toLowerCase().includes(p.toLowerCase())) });
+export function majPerso(lignes) {
+  PERSO = Array.isArray(lignes) ? lignes : [];
+  const parBase = new Map(PERSO.filter((r) => r.base).map((r) => [r.base, r]));
+  const liste = [];
+  for (const a of BASE) { const r = parBase.get(a.id); if (!r) liste.push(a); else if (!r.masquee) liste.push({ ...deLigne(r), src: a.src, original: a }); }
+  PERSO.filter((r) => !r.base && !r.masquee).sort((x, y) => (x.created_at < y.created_at ? -1 : 1)).forEach((r) => liste.push(deLigne(r)));
+  ASTUCES = liste;
+}
+// Astuces d'origine supprimées (pour pouvoir les remettre)
+export const masquees = () => PERSO.filter((r) => r.base && r.masquee).map((r) => ({ ligne: r.id, a: BASE.find((b) => b.id === r.base) })).filter((x) => x.a);
+export const ligneDe = (id) => { const a = astuce(id); return a && a.ligne ? PERSO.find((r) => r.id === a.ligne) || null : null; };
+export const origine = (id) => BASE.find((b) => b.id === id) || null;
 
 export const astuce = (id) => ASTUCES.find((a) => a.id === id) || null;
 
@@ -166,24 +237,25 @@ export function solution(rep) {
   const id = `tache-${q}-${s}-${f}`;
   const nom = NOMS_TACHE[q] || 'Tache';
   if (s === 'delicat') {
-    return { id, cat: 'linge', prods: [], titre: `${nom} sur laine ou soie`, besoin: 'Eau froide, un linge blanc',
+    return { id, cat: 'linge', prods: [], src: 'gm', titre: `${nom} sur laine ou soie`, besoin: 'Eau froide, un linge blanc',
       etapes: ['Tamponner doucement avec un linge blanc, sans frotter.', 'Humidifier à l’eau froide et tamponner encore.', 'Si la tache reste, l’emmener au pressing sans attendre.'],
       attention: 'pas d’eau chaude, de vinaigre ni de bicarbonate sur ces matières.' };
   }
-  const besoin = { vin: 'Eau froide, savon de Marseille', gras: f === 'frais' ? 'Talc ou bicarbonate' : 'Liquide vaisselle', sang: 'Eau froide, savon de Marseille', cafe: 'Eau froide, savon de Marseille', herbe: 'Savon de Marseille, vinaigre blanc' }[q];
+  const besoin = { vin: 'Eau froide, savon de Marseille', gras: 'Liquide vaisselle', sang: 'Eau froide, savon de Marseille', cafe: 'Eau froide, savon de Marseille', herbe: 'Savon de Marseille, vinaigre blanc' }[q];
   let e;
-  if (q === 'gras') e = f === 'frais' ? ['Saupoudrer tout de suite de talc ou de bicarbonate.', 'Laisser absorber 1 heure puis brosser.'] : ['Déposer une goutte de liquide vaisselle et masser doucement.', 'Laisser agir 15 minutes.'];
+  if (q === 'gras') e = [f === 'frais' ? 'Retirer l’excès en tamponnant avec du papier absorbant.' : 'Humidifier légèrement la tache.', 'Déposer une goutte de liquide vaisselle, frotter doucement et laisser agir 15 minutes.'];
   else if (q === 'sang') e = ['Rincer à l’eau FROIDE, par l’envers du tissu.', f === 'frais' ? 'Frotter avec du savon de Marseille.' : 'Laisser tremper 1 heure dans de l’eau froide salée, puis savon de Marseille.'];
   else if (q === 'herbe') e = ['Frotter avec du savon de Marseille humide.', 'Si besoin, tamponner un peu de vinaigre blanc.'];
   else e = [f === 'frais' ? 'Éponger aussitôt sans frotter, puis rincer à l’eau froide.' : 'Humidifier la tache à l’eau froide.', 'Frotter avec du savon de Marseille et laisser agir 15 minutes.'];
   e.push(s === 'canape' ? 'Rincer en tamponnant avec une éponge à peine humide, puis laisser sécher.' : 'Laver en machine comme d’habitude.');
   const attention = q === 'sang' ? 'jamais d’eau chaude : elle fixe la tache.' : s === 'canape' ? 'tester d’abord sur un coin caché du tissu.' : 'pas de sèche-linge tant que la tache n’est pas partie : la chaleur la fixe.';
-  return { id, cat: 'linge', prods: [], titre: `${nom} ${s === 'canape' ? 'sur canapé ou tapis' : 'sur un vêtement'}`, besoin, etapes: e, attention };
+  return { id, cat: 'linge', prods: [], src: 'gm', titre: `${nom} ${s === 'canape' ? 'sur canapé ou tapis' : 'sur un vêtement'}`, besoin, etapes: e, attention };
 }
 
 // Produits à mettre aux courses à partir de « Il vous faut »
 export function produitsDe(a) {
-  return (a.besoin || '').split(',').map((x) => x.split(' ou ')[0].trim()).filter((x) => x && !/^(eau|un |une |la |le |vieille|papier journal|chiffon|raclette)/i.test(x))
+  if (!a.besoin || a.besoin === '—') return [];
+  return (a.besoin || '').split(',').map((x) => x.split(' ou ')[0].trim()).filter((x) => x && !/^(eau|un |une |la |le |les |des |vieille|papier journal|chiffon|raclette|marc de caf|gants|lessive habituelle|lunettes)/i.test(x))
     .map((x) => x.replace(/^(du|de la|des)\s+/i, '').replace(/^./, (c) => c.toUpperCase()));
 }
 

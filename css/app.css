@@ -307,3 +307,12 @@ label.article > span:not(.ic-article), label.article small { overflow-wrap: anyw
 .ast-progres i { display: block; height: 100%; background: var(--accent); border-radius: 1rem; transition: width .2s; }
 button.lien-planning { border: none; background: none; font-family: inherit; padding: 0; cursor: pointer; }
 .ast-entree a.bouton, .ecran > a.bouton { text-decoration: none; }
+.ast-source { margin: 0; font-size: .85rem; color: var(--pale); }
+.ast-source.ok { color: #1F6B3A; }
+[data-theme="fonce"] .ast-source.ok { color: #8FD6A8; }
+.ast-source a { color: inherit; font-weight: 600; }
+.ast-ok { color: #1F6B3A; font-weight: 600; }
+[data-theme="fonce"] .ast-ok { color: #8FD6A8; }
+.ast-fam { color: var(--accent-texte); font-weight: 600; }
+.ast-masquees summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--doux); font-weight: 600; }
+.ast-masquees .article { margin-top: .4rem; }
